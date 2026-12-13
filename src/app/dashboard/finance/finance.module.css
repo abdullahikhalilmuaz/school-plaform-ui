@@ -1,0 +1,1269 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap");
+
+.page {
+  min-height: 100vh;
+
+  background: #f7f8fc;
+
+  color: #182033;
+
+  font-family: "DM Sans", Arial, sans-serif;
+}
+
+.header {
+  height: 76px;
+
+  background: #fff;
+
+  border-bottom: 1px solid #e9eaf1;
+
+  padding: 0 5%;
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: space-between;
+}
+
+.brand {
+  display: flex;
+
+  align-items: center;
+
+  gap: 12px;
+}
+
+.brandIcon,
+.schoolIcon {
+  width: 42px;
+
+  height: 42px;
+
+  border-radius: 13px;
+
+  background: #f1eaff;
+
+  color: #7c3aed;
+
+  display: grid;
+
+  place-items: center;
+}
+
+.brand strong,
+.brand span {
+  display: block;
+}
+
+.brand strong {
+  font-size: 15px;
+}
+
+.brand span {
+  font-size: 12px;
+
+  color: #8991a4;
+
+  margin-top: 3px;
+}
+
+.backButton,
+.refreshButton,
+.secondaryButton {
+  border: 1px solid #e3e5ed;
+
+  background: #fff;
+
+  color: #455069;
+
+  border-radius: 10px;
+
+  padding: 10px 14px;
+
+  display: inline-flex;
+
+  align-items: center;
+
+  gap: 8px;
+
+  font-weight: 600;
+
+  cursor: pointer;
+}
+
+.content {
+  max-width: 1440px;
+
+  margin: auto;
+
+  padding: 38px 5% 28px;
+}
+
+.heading,
+.toolbar {
+  display: flex;
+
+  justify-content: space-between;
+
+  align-items: center;
+
+  gap: 16px;
+}
+
+.eyebrow {
+  font-size: 10px;
+
+  font-weight: 800;
+
+  letter-spacing: 1.5px;
+
+  color: #8b5cf6;
+}
+
+.heading h1 {
+  font-size: 30px;
+
+  margin: 7px 0 5px;
+
+  letter-spacing: -0.8px;
+}
+
+.heading p,
+.toolbar p {
+  margin: 0;
+
+  color: #8991a4;
+
+  font-size: 13px;
+}
+
+.refreshButton:disabled,
+.primaryButton:disabled {
+  opacity: 0.6;
+
+  cursor: not-allowed;
+}
+
+.schoolPanel {
+  margin: 26px 0 22px;
+
+  padding: 16px 18px;
+
+  background: #fff;
+
+  border: 1px solid #ececf3;
+
+  border-radius: 15px;
+
+  display: flex;
+
+  align-items: center;
+
+  gap: 13px;
+}
+
+.schoolInfo {
+  flex: 1;
+}
+
+.schoolInfo span,
+.schoolInfo strong {
+  display: block;
+}
+
+.schoolInfo span {
+  font-size: 11px;
+
+  color: #9299aa;
+}
+
+.schoolInfo strong {
+  font-size: 14px;
+
+  margin-top: 4px;
+}
+
+.schoolPanel select,
+.filters select {
+  border: 1px solid #e5e7ef;
+
+  border-radius: 9px;
+
+  padding: 10px 12px;
+
+  background: #fff;
+
+  color: #343d52;
+
+  min-width: 190px;
+}
+
+.alertError,
+.alertSuccess {
+  padding: 12px 15px;
+
+  border-radius: 10px;
+
+  display: flex;
+
+  justify-content: space-between;
+
+  align-items: center;
+
+  margin: 12px 0;
+
+  font-size: 13px;
+}
+
+.alertError {
+  background: #fff0f0;
+
+  color: #b42318;
+}
+
+.alertSuccess {
+  background: #ecfdf3;
+
+  color: #067647;
+}
+
+.alertError button,
+.alertSuccess button {
+  border: 0;
+
+  background: transparent;
+
+  color: inherit;
+
+  cursor: pointer;
+}
+
+.stats {
+  display: grid;
+
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+
+  gap: 14px;
+
+  margin: 22px 0;
+}
+
+.stats article {
+  background: #fff;
+
+  border: 1px solid #ececf3;
+
+  border-radius: 15px;
+
+  padding: 19px;
+}
+
+.stats span,
+.stats small {
+  display: block;
+
+  color: #8b93a5;
+
+  font-size: 12px;
+}
+
+.stats strong {
+  display: block;
+
+  font-size: 23px;
+
+  letter-spacing: -0.5px;
+
+  margin: 9px 0 5px;
+}
+
+.stats small {
+  font-size: 10px;
+}
+
+.tabs {
+  display: flex;
+
+  gap: 7px;
+
+  border-bottom: 1px solid #e8e9f0;
+
+  margin: 26px 0 22px;
+}
+
+.tabs button {
+  display: flex;
+
+  align-items: center;
+
+  gap: 8px;
+
+  border: 0;
+
+  border-bottom: 2px solid transparent;
+
+  background: transparent;
+
+  padding: 12px 15px;
+
+  color: #737d91;
+
+  font-weight: 700;
+
+  cursor: pointer;
+}
+
+.tabs .activeTab {
+  color: #7137d6;
+
+  border-bottom-color: #8b5cf6;
+}
+
+.toolbar {
+  margin: 22px 0 15px;
+}
+
+.toolbar h2 {
+  font-size: 18px;
+
+  margin: 0 0 5px;
+}
+
+.primaryButton {
+  border: 0;
+
+  background: linear-gradient(135deg, #7c3aed, #9333ea);
+
+  color: white;
+
+  padding: 11px 16px;
+
+  border-radius: 10px;
+
+  font-weight: 700;
+
+  display: inline-flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  gap: 8px;
+
+  cursor: pointer;
+
+  box-shadow: 0 5px 14px #7c3aed20;
+}
+
+.filters {
+  display: flex;
+
+  gap: 12px;
+
+  margin: 14px 0;
+}
+
+.search {
+  display: flex;
+
+  align-items: center;
+
+  gap: 9px;
+
+  background: #fff;
+
+  border: 1px solid #e5e7ef;
+
+  border-radius: 10px;
+
+  padding: 0 12px;
+
+  flex: 1;
+
+  color: #8991a4;
+}
+
+.search input {
+  border: 0;
+
+  outline: 0;
+
+  padding: 12px 0;
+
+  width: 100%;
+
+  background: transparent;
+
+  color: #263149;
+}
+
+.tablePanel {
+  background: #fff;
+
+  border: 1px solid #ececf3;
+
+  border-radius: 14px;
+
+  overflow: hidden;
+}
+
+.tableScroll {
+  overflow: auto;
+}
+
+/* CSS Modules require locally scoped selectors. */
+
+.table {
+  width: 100%;
+
+  border-collapse: collapse;
+
+  min-width: 900px;
+}
+
+.table th {
+  text-align: left;
+
+  background: #fafaff;
+
+  color: #8b93a5;
+
+  font-size: 10px;
+
+  text-transform: uppercase;
+
+  letter-spacing: 0.7px;
+
+  padding: 14px 16px;
+}
+
+.table td {
+  padding: 15px 16px;
+
+  border-top: 1px solid #f0f0f5;
+
+  font-size: 12px;
+
+  color: #4c566d;
+
+  white-space: nowrap;
+}
+
+.table td strong,
+.table td small {
+  display: block;
+}
+
+.table td strong {
+  color: #252e43;
+}
+
+.table td small {
+  font-size: 10px;
+
+  color: #9aa1b0;
+
+  margin-top: 4px;
+}
+
+.balance {
+  font-weight: 800;
+
+  color: #b45309;
+}
+
+.viewButton {
+  border: 1px solid #e7ddfb;
+
+  color: #7137d6;
+
+  background: #faf7ff;
+
+  border-radius: 8px;
+
+  padding: 7px 12px;
+
+  font-weight: 700;
+
+  cursor: pointer;
+}
+
+.status {
+  display: inline-block;
+
+  padding: 5px 8px;
+
+  border-radius: 20px;
+
+  text-transform: capitalize;
+
+  font-size: 10px;
+
+  font-weight: 800;
+
+  background: #f1f2f5;
+
+  color: #667085;
+}
+
+.paid,
+.successful {
+  background: #e9f9ef;
+
+  color: #16834b;
+}
+
+.unpaid,
+.pending {
+  background: #fff6e5;
+
+  color: #a15c00;
+}
+
+.partially_paid {
+  background: #eef2ff;
+
+  color: #4f46a5;
+}
+
+.overdue,
+.failed,
+.abandoned {
+  background: #fff0f0;
+
+  color: #c03434;
+}
+
+.cancelled {
+  background: #f2f2f2;
+
+  color: #777;
+}
+
+.feeGrid {
+  display: grid;
+
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+
+  gap: 15px;
+}
+
+.feeCard {
+  background: #fff;
+
+  border: 1px solid #ececf3;
+
+  border-radius: 15px;
+
+  padding: 19px;
+}
+
+.feeCardTop {
+  display: flex;
+
+  justify-content: space-between;
+
+  align-items: center;
+}
+
+.feeIcon {
+  width: 38px;
+
+  height: 38px;
+
+  border-radius: 11px;
+
+  background: #f3edff;
+
+  color: #7c3aed;
+
+  display: grid;
+
+  place-items: center;
+}
+
+.activePill,
+.inactivePill {
+  font-size: 10px;
+
+  font-weight: 800;
+
+  border-radius: 20px;
+
+  padding: 5px 9px;
+
+  background: #e9f9ef;
+
+  color: #16834b;
+}
+
+.inactivePill {
+  background: #f1f2f5;
+
+  color: #737b8b;
+}
+
+.feeCard h3 {
+  font-size: 16px;
+
+  margin: 15px 0 5px;
+}
+
+.feeCard p {
+  font-size: 11px;
+
+  color: #9299aa;
+
+  margin: 0 0 15px;
+}
+
+.feeItems {
+  border-top: 1px solid #f0f0f5;
+}
+
+.feeItems > div {
+  display: flex;
+
+  justify-content: space-between;
+
+  gap: 10px;
+
+  padding: 10px 0;
+
+  border-bottom: 1px solid #f3f3f7;
+
+  font-size: 12px;
+}
+
+.feeItems strong {
+  white-space: nowrap;
+}
+
+.feeTotal {
+  display: flex;
+
+  justify-content: space-between;
+
+  padding: 13px 0;
+
+  font-size: 12px;
+}
+
+.feeTotal strong {
+  font-size: 16px;
+}
+
+.feeCard > small {
+  color: #8991a4;
+
+  font-size: 10px;
+}
+
+.footer {
+  display: flex;
+
+  justify-content: space-between;
+
+  color: #a0a6b4;
+
+  font-size: 10px;
+
+  margin-top: 36px;
+
+  padding-top: 17px;
+
+  border-top: 1px solid #e9eaf1;
+}
+
+.overlay {
+  position: fixed;
+
+  inset: 0;
+
+  background: #11182780;
+
+  z-index: 50;
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  padding: 20px;
+
+  overflow: auto;
+}
+
+.modal {
+  width: min(650px, 100%);
+
+  max-height: 92vh;
+
+  overflow: auto;
+
+  background: #fff;
+
+  border-radius: 18px;
+
+  padding: 25px;
+
+  box-shadow: 0 20px 70px #11182730;
+}
+
+.detailModal {
+  width: min(760px, 100%);
+}
+
+.modalHeading {
+  display: flex;
+
+  justify-content: space-between;
+
+  gap: 15px;
+
+  margin-bottom: 20px;
+}
+
+.modalHeading h2 {
+  font-size: 21px;
+
+  margin: 6px 0;
+}
+
+.modalHeading p {
+  font-size: 12px;
+
+  color: #8b93a5;
+
+  margin: 0;
+}
+
+.close {
+  border: 0;
+
+  background: #f4f4f8;
+
+  border-radius: 9px;
+
+  width: 35px;
+
+  height: 35px;
+
+  display: grid;
+
+  place-items: center;
+
+  cursor: pointer;
+
+  color: #667085;
+}
+
+.form {
+  display: grid;
+
+  gap: 14px;
+}
+
+.form label,
+.paymentForm label {
+  display: grid;
+
+  gap: 7px;
+
+  color: #515b70;
+
+  font-size: 11px;
+
+  font-weight: 700;
+}
+
+.form input,
+.form select,
+.form textarea,
+.paymentForm input {
+  width: 100%;
+
+  box-sizing: border-box;
+
+  border: 1px solid #e3e5ed;
+
+  border-radius: 9px;
+
+  padding: 11px 12px;
+
+  font: inherit;
+
+  font-size: 13px;
+
+  color: #263149;
+
+  background: #fff;
+
+  outline: none;
+}
+
+.form input:focus,
+.form select:focus,
+.form textarea:focus,
+.paymentForm input:focus {
+  border-color: #a78bfa;
+
+  box-shadow: 0 0 0 3px #8b5cf51a;
+}
+
+.formRow {
+  display: grid;
+
+  grid-template-columns: 1fr 1fr;
+
+  gap: 12px;
+}
+
+.sectionLabel {
+  font-size: 12px;
+
+  font-weight: 800;
+
+  color: #313b51;
+
+  margin: 5px 0;
+}
+
+.feeItemForm {
+  display: grid;
+
+  grid-template-columns: 1.3fr 1fr auto;
+
+  gap: 9px;
+
+  align-items: end;
+
+  padding: 12px;
+
+  background: #fafaff;
+
+  border: 1px solid #eeeef5;
+
+  border-radius: 10px;
+}
+
+.feeItemForm label {
+  min-width: 0;
+}
+
+.checkLabel {
+  display: flex !important;
+
+  align-items: center;
+
+  gap: 7px !important;
+
+  white-space: nowrap;
+}
+
+.checkLabel input {
+  width: auto !important;
+}
+
+.removeItem {
+  border: 0;
+
+  background: transparent;
+
+  color: #c24141;
+
+  font-size: 11px;
+
+  cursor: pointer;
+}
+
+.secondaryButton {
+  justify-self: start;
+
+  font-size: 11px;
+
+  padding: 8px 11px;
+}
+
+.form > .primaryButton {
+  margin-top: 5px;
+}
+
+.invoiceSummary {
+  display: grid;
+
+  grid-template-columns: repeat(3, 1fr);
+
+  gap: 10px;
+
+  margin: 15px 0;
+}
+
+.invoiceSummary > div {
+  background: #f8f7ff;
+
+  border: 1px solid #eee8ff;
+
+  padding: 13px;
+
+  border-radius: 10px;
+}
+
+.invoiceSummary span,
+.invoiceSummary strong {
+  display: block;
+}
+
+.invoiceSummary span {
+  font-size: 10px;
+
+  color: #858da0;
+}
+
+.invoiceSummary strong {
+  font-size: 16px;
+
+  margin-top: 6px;
+}
+
+.detailMeta {
+  display: grid;
+
+  grid-template-columns: 1fr 1fr;
+
+  gap: 9px;
+
+  padding: 13px 0;
+
+  color: #697387;
+
+  font-size: 11px;
+}
+
+.paymentForm {
+  margin: 22px 0;
+
+  padding: 16px;
+
+  background: #fafaff;
+
+  border: 1px solid #eee8ff;
+
+  border-radius: 12px;
+
+  display: grid;
+
+  gap: 12px;
+}
+
+.paymentForm h3 {
+  display: flex;
+
+  align-items: center;
+
+  gap: 8px;
+
+  margin: 0;
+
+  font-size: 13px;
+}
+
+.paymentForm small {
+  color: #8b93a5;
+
+  font-size: 10px;
+}
+
+.paymentList > div {
+  display: flex;
+
+  justify-content: space-between;
+
+  gap: 12px;
+
+  padding: 12px 0;
+
+  border-bottom: 1px solid #f0f0f5;
+}
+
+.paymentList > div > div {
+  display: grid;
+
+  gap: 5px;
+}
+
+.paymentList span,
+.paymentList small {
+  font-size: 10px;
+
+  color: #8b93a5;
+}
+
+.paymentList strong {
+  font-size: 12px;
+}
+
+.paymentList > div > div:last-child {
+  text-align: right;
+}
+
+.detailLoading,
+.loading {
+  display: flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  gap: 10px;
+
+  color: #7a8396;
+}
+
+.loading {
+  min-height: 70vh;
+}
+
+.spinner {
+  animation: spin 1s linear infinite;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.empty {
+  text-align: center;
+
+  color: #9299aa;
+
+  padding: 35px 15px;
+
+  font-size: 12px;
+}
+
+.emptyState {
+  padding: 40px;
+
+  text-align: center;
+}
+
+.emptyState h2 {
+  font-size: 18px;
+}
+
+.emptyState p {
+  color: #8991a4;
+
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  .stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .feeGrid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 620px) {
+  .header {
+    padding: 0 4%;
+
+    height: 68px;
+  }
+
+  .content {
+    padding: 27px 4%;
+  }
+
+  .heading {
+    align-items: flex-start;
+  }
+
+  .heading h1 {
+    font-size: 24px;
+  }
+
+  .heading p {
+    max-width: 260px;
+
+    line-height: 1.5;
+  }
+
+  .refreshButton {
+    font-size: 0;
+
+    padding: 10px;
+  }
+
+  .schoolPanel {
+    flex-wrap: wrap;
+  }
+
+  .schoolInfo {
+    min-width: calc(100% - 65px);
+  }
+
+  .schoolPanel select {
+    width: 100%;
+  }
+
+  .stats {
+    gap: 9px;
+  }
+
+  .stats article {
+    padding: 14px;
+  }
+
+  .stats strong {
+    font-size: 18px;
+  }
+
+  .toolbar {
+    align-items: flex-start;
+  }
+
+  .toolbar h2 {
+    font-size: 16px;
+  }
+
+  .primaryButton {
+    font-size: 11px;
+
+    padding: 10px;
+  }
+
+  .filters {
+    flex-direction: column;
+  }
+
+  .filters select {
+    width: 100%;
+  }
+
+  .feeGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .formRow,
+  .detailMeta {
+    grid-template-columns: 1fr;
+  }
+
+  .feeItemForm {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .feeItemForm .checkLabel,
+  .removeItem {
+    grid-column: span 1;
+  }
+
+  .modal {
+    padding: 18px;
+  }
+
+  .invoiceSummary {
+    gap: 6px;
+  }
+
+  .invoiceSummary > div {
+    padding: 9px;
+  }
+
+  .invoiceSummary strong {
+    font-size: 12px;
+  }
+
+  .tabs button {
+    padding: 11px 9px;
+
+    font-size: 12px;
+  }
+}
+
+/* Manual offline payment form */
+.manualPaymentForm {
+  margin: 18px 0 24px;
+  padding: 17px;
+  background: #f7fbf9;
+  border: 1px solid #dcefe4;
+  border-radius: 12px;
+  display: grid;
+  gap: 12px;
+}
+
+.manualPaymentForm h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #176b43;
+  font-size: 13px;
+}
+
+.manualPaymentForm p {
+  margin: -5px 0 2px;
+  color: #7c8797;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.manualPaymentForm label {
+  display: grid;
+  gap: 7px;
+  color: #515b70;
+  font-size: 11px;
+  font-weight: 700;
+  min-width: 0;
+}
+
+.manualPaymentForm input,
+.manualPaymentForm select,
+.manualPaymentForm textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #e3e5ed;
+  border-radius: 9px;
+  padding: 11px 12px;
+  font: inherit;
+  font-size: 13px;
+  color: #263149;
+  background: #fff;
+  outline: none;
+}
+
+.manualPaymentForm input:focus,
+.manualPaymentForm select:focus,
+.manualPaymentForm textarea:focus {
+  border-color: #86c5a3;
+  box-shadow: 0 0 0 3px #16834b12;
+}
+
+.manualPaymentForm small {
+  color: #8b93a5;
+  font-size: 10px;
+}
+
+.manualPaymentForm .primaryButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 620px) {
+  .manualPaymentForm .formRow {
+    grid-template-columns: 1fr;
+  }
+}
