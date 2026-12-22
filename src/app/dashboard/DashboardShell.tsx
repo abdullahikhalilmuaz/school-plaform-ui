@@ -118,11 +118,7 @@ const navigation = [
   },
 ];
 
-export default function DashboardShell({
-  children,
-}: {
-  children: ReactNode;
-}) {
+export default function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
 
@@ -162,11 +158,33 @@ export default function DashboardShell({
             schoolsResponse.data?.data ?? schoolsResponse.data?.schools ?? [];
 
           if (active && Array.isArray(schools) && schools.length) {
-            setSchoolName(
-              schools.length === 1
-                ? schools[0].name
-                : "Multi-school organisation",
-            );
+            const storedSchoolId =
+              typeof window !== "undefined"
+                ? window.localStorage.getItem(SCHOOL_STORAGE_KEY)
+                : null;
+
+            const activeSchool = storedSchoolId
+              ? schools.find(
+                  (s: any) =>
+                    s._id === storedSchoolId || s.id === storedSchoolId,
+                )
+              : null;
+
+            if (activeSchool) {
+              setSchoolName(activeSchool.name);
+            } else if (schools.length === 1) {
+              if (typeof window !== "undefined") {
+                window.localStorage.setItem(
+                  SCHOOL_STORAGE_KEY,
+                  schools[0]._id || schools[0].id,
+                );
+              }
+              setSchoolName(schools[0].name);
+            } else {
+              setSchoolName("Select a school");
+            }
+          } else if (active) {
+            setSchoolName("No school assigned");
           }
         }
       } catch {
