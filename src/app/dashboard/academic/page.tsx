@@ -1,11 +1,13 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   BookOpen,
   CalendarDays,
+  Check,
+  ChevronDown,
   GitCompare,
   GraduationCap,
   Layers3,
@@ -132,6 +134,7 @@ export default function AcademicPage() {
   const [schools, setSchools] = useState<School[]>([]);
   const [schoolId, setSchoolId] = useState("");
   const [section, setSection] = useState<Section>("sessions");
+  const [schoolMenuOpen, setSchoolMenuOpen] = useState(false);
 
   const [sessions, setSessions] = useState<AcademicSession[]>([]);
   const [terms, setTerms] = useState<AcademicTerm[]>([]);
@@ -186,6 +189,16 @@ export default function AcademicPage() {
 
   const [classSearch, setClassSearch] = useState("");
   const [classLevelFilter, setClassLevelFilter] = useState("All");
+
+  const schoolDropdownRef = useRef<HTMLDivElement | null>(null);
+
+  const selectedSchool =
+    schools.find((school) => school._id === schoolId) || null;
+  const selectedSchoolName = selectedSchool
+    ? selectedSchool.name
+    : schools.length
+      ? "Select a school"
+      : "No school selected";
 
   useEffect(() => {
     if (schoolId) {
@@ -329,6 +342,46 @@ export default function AcademicPage() {
   useEffect(() => {
     if (schoolId) loadAcademicData();
   }, [schoolId, loadAcademicData]);
+
+  useEffect(() => {
+    if (!schoolMenuOpen) return;
+
+    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
+      if (
+        schoolDropdownRef.current &&
+        !schoolDropdownRef.current.contains(event.target as Node)
+      ) {
+        setSchoolMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSchoolMenuOpen(false);
+    };
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("touchstart", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("touchstart", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [schoolMenuOpen]);
+
+  const handleSchoolChange = (nextSchoolId: string) => {
+    if (!nextSchoolId || nextSchoolId === schoolId) {
+      setSchoolMenuOpen(false);
+      return;
+    }
+
+    setSchoolId(nextSchoolId);
+    localStorage.setItem(SCHOOL_STORAGE_KEY, nextSchoolId);
+    setNotice("");
+    setError("");
+    setSchoolMenuOpen(false);
+  };
 
   const submit = async (
     event: FormEvent<HTMLFormElement>,
@@ -504,65 +557,111 @@ export default function AcademicPage() {
       </header>
 
       <div className={styles.content}>
-        <div className={styles.pageHeading}>
+        <div className={`${styles.pageHeading} academic-page-heading`}>
           <div>
             <span className={styles.eyebrow}>SCHOOL ADMINISTRATION</span>
             <h1>Academic management</h1>
             <p>Manage academic calendars, subjects and class assignments.</p>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <Link
-              href="/dashboard/academic/class-reconciliation"
-              className={styles.refreshButton}
-              style={{ textDecoration: "none" }}
-            >
-              <GitCompare size={16} />
-              Class Reconciliation
-            </Link>
+          <div className="heading-controls">
+            <div className="school-selector" ref={schoolDropdownRef}>
+              <button
+                type="button"
+                className="school-selector-trigger"
+                onClick={() => setSchoolMenuOpen((open) => !open)}
+                disabled={!schools.length}
+                aria-haspopup="listbox"
+                aria-expanded={schoolMenuOpen}
+                title={selectedSchoolName}
+              >
+                <span className="school-selector-icon">
+                  <SchoolIcon size={18} />
+                </span>
+                <span className="school-selector-copy">
+                  <small>ACTIVE SCHOOL</small>
+                  <strong>{selectedSchoolName}</strong>
+                </span>
+                <ChevronDown
+                  size={16}
+                  className={`school-selector-chevron ${
+                    schoolMenuOpen ? "open" : ""
+                  }`}
+                />
+              </button>
 
-            <button
-              className={styles.refreshButton}
-              onClick={loadAcademicData}
-              disabled={loading || !schoolId}
-            >
-              <RefreshCw size={16} className={loading ? styles.spinning : ""} />
-              Refresh
-            </button>
+              {schoolMenuOpen && schools.length > 0 && (
+                <div
+                  className="school-dropdown"
+                  role="listbox"
+                  aria-label="Select school"
+                >
+                  <div className="school-dropdown-header">
+                    <span>Switch school</span>
+                    <small>
+                      {schools.length}{" "}
+                      {schools.length === 1 ? "authorised" : "authorised"}
+                    </small>
+                  </div>
+
+                  <div className="school-dropdown-list">
+                    {schools.map((school) => {
+                      const active = school._id === schoolId;
+
+                      return (
+                        <button
+                          key={school._id}
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          className={`school-dropdown-item ${
+                            active ? "active" : ""
+                          }`}
+                          onClick={() => handleSchoolChange(school._id)}
+                        >
+                          <span className="school-option-icon">
+                            <SchoolIcon size={15} />
+                          </span>
+                          <span className="school-option-name">
+                            {school.name}
+                          </span>
+                          {active && (
+                            <span className="school-option-check">
+                              <Check size={14} />
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="heading-buttons">
+              <Link
+                href="/dashboard/academic/class-reconciliation"
+                className={styles.refreshButton}
+                style={{ textDecoration: "none" }}
+              >
+                <GitCompare size={16} />
+                Class Reconciliation
+              </Link>
+
+              <button
+                className={styles.refreshButton}
+                onClick={loadAcademicData}
+                disabled={loading || !schoolId}
+              >
+                <RefreshCw
+                  size={16}
+                  className={loading ? styles.spinning : ""}
+                />
+                Refresh
+              </button>
+            </div>
           </div>
         </div>
-
-        <section className={styles.schoolPanel}>
-          <div className={styles.schoolIcon}>
-            <SchoolIcon size={21} />
-          </div>
-          <div className={styles.schoolInfo}>
-            <span>Currently managing</span>
-            <strong>
-              {schools.find((school) => school._id === schoolId)?.name ||
-                "Select a school"}
-            </strong>
-          </div>
-          <select
-            value={schoolId}
-            onChange={(event) => {
-              const selectedId = event.target.value;
-
-              setSchoolId(selectedId);
-              localStorage.setItem(SCHOOL_STORAGE_KEY, selectedId);
-
-              setNotice("");
-              setError("");
-            }}
-            aria-label="Select school"
-          >
-            {schools.map((school) => (
-              <option key={school._id} value={school._id}>
-                {school.name}
-              </option>
-            ))}
-          </select>
-        </section>
 
         {error && <div className={styles.error}>{error}</div>}
         {notice && <div className={styles.notice}>{notice}</div>}
@@ -593,7 +692,7 @@ export default function AcademicPage() {
               <div className={styles.panelHeading}>
                 <div>
                   <h2>Create a class</h2>
-                  <p>Add a class to the selected school's directory.</p>
+                  <p>Add a class to the selected school&apos;s directory.</p>
                 </div>
                 <Plus size={21} />
               </div>
@@ -671,7 +770,7 @@ export default function AcademicPage() {
               </form>
 
               <div className={styles.classSetupNote}>
-                <strong>School's official class register</strong>
+                <strong>School&apos;s official class register</strong>
                 <p>
                   Use Class Reconciliation to load the official 28 Daura
                   classes. This form is for adding individual classes when
@@ -1027,7 +1126,7 @@ export default function AcademicPage() {
               <div className={styles.panelHeading}>
                 <div>
                   <h2>Create subject</h2>
-                  <p>Add a subject to this school's catalogue.</p>
+                  <p>Add a subject to this school&apos;s catalogue.</p>
                 </div>
                 <BookOpen size={21} />
               </div>
@@ -1359,6 +1458,357 @@ export default function AcademicPage() {
           </span>
         </footer>
       </div>
+
+      <style jsx>{`
+        .academic-page-heading {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 20px;
+          margin-bottom: 27px;
+        }
+
+        .heading-controls {
+          display: flex;
+          align-items: center;
+          justify-content: flex-end;
+          gap: 10px;
+          flex-wrap: wrap;
+        }
+
+        .heading-buttons {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+        }
+
+        .school-selector {
+          position: relative;
+          flex: 0 1 340px;
+          min-width: 260px;
+        }
+
+        .school-selector-trigger {
+          display: flex;
+          align-items: center;
+          gap: 11px;
+          width: 100%;
+          min-height: 56px;
+          padding: 9px 13px;
+          border: 1px solid rgba(255, 255, 255, 0.85);
+          border-radius: 16px;
+          background: linear-gradient(
+            135deg,
+            rgba(255, 255, 255, 0.82) 0%,
+            rgba(250, 245, 255, 0.55) 100%
+          );
+          box-shadow:
+            0 10px 28px rgba(35, 24, 70, 0.08),
+            inset 0 1px 0 rgba(255, 255, 255, 0.95),
+            inset 0 -1px 0 rgba(255, 255, 255, 0.35);
+          backdrop-filter: blur(22px) saturate(170%);
+          -webkit-backdrop-filter: blur(22px) saturate(170%);
+          cursor: pointer;
+          text-align: left;
+          transition:
+            border-color 0.18s ease,
+            box-shadow 0.18s ease,
+            transform 0.14s ease;
+        }
+
+        .school-selector-trigger:hover:not(:disabled) {
+          border-color: rgba(196, 181, 253, 0.9);
+          box-shadow:
+            0 14px 34px rgba(124, 58, 237, 0.12),
+            inset 0 1px 0 rgba(255, 255, 255, 0.95);
+          transform: translateY(-1px);
+        }
+
+        .school-selector-trigger:focus-visible {
+          outline: 3px solid rgba(147, 51, 234, 0.22);
+          outline-offset: 2px;
+        }
+
+        .school-selector-trigger:disabled {
+          opacity: 0.55;
+          cursor: not-allowed;
+        }
+
+        .school-selector-icon {
+          display: grid;
+          place-items: center;
+          width: 36px;
+          height: 36px;
+          flex: 0 0 36px;
+          border-radius: 11px;
+          color: #fff;
+          background: linear-gradient(135deg, #a855f7 0%, #7c3aed 100%);
+          box-shadow:
+            0 6px 14px rgba(124, 58, 237, 0.26),
+            inset 0 1px 0 rgba(255, 255, 255, 0.35);
+        }
+
+        .school-selector-copy {
+          display: flex;
+          flex-direction: column;
+          gap: 3px;
+          min-width: 0;
+          flex: 1;
+        }
+
+        .school-selector-copy small {
+          color: #8a7fa3;
+          font-size: 8.5px;
+          font-weight: 850;
+          letter-spacing: 1px;
+        }
+
+        .school-selector-copy strong {
+          overflow: hidden;
+          color: #2a2040;
+          font-size: 12.5px;
+          font-weight: 800;
+          line-height: 1.3;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+
+        .school-selector-chevron {
+          flex: 0 0 auto;
+          color: #8b73c4;
+          transition: transform 0.2s ease;
+        }
+
+        .school-selector-chevron.open {
+          transform: rotate(180deg);
+        }
+
+        .school-dropdown {
+          position: absolute;
+          top: calc(100% + 9px);
+          right: 0;
+          z-index: 60;
+          width: min(100%, 360px);
+          min-width: 280px;
+          padding: 8px;
+          border: 1px solid rgba(255, 255, 255, 0.95);
+          border-radius: 18px;
+          background: linear-gradient(
+            145deg,
+            rgba(255, 255, 255, 0.94) 0%,
+            rgba(247, 243, 255, 0.86) 100%
+          );
+          box-shadow:
+            0 24px 64px rgba(35, 24, 70, 0.18),
+            0 4px 14px rgba(124, 58, 237, 0.08),
+            inset 0 1px 0 rgba(255, 255, 255, 0.98);
+          backdrop-filter: blur(28px) saturate(180%);
+          -webkit-backdrop-filter: blur(28px) saturate(180%);
+          animation: dropdownIn 0.16s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        @keyframes dropdownIn {
+          from {
+            opacity: 0;
+            transform: translateY(-6px) scale(0.98);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+          }
+        }
+
+        .school-dropdown-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          padding: 8px 10px 7px;
+          color: #7c3aed;
+          font-size: 9px;
+          font-weight: 850;
+          letter-spacing: 0.9px;
+          text-transform: uppercase;
+        }
+
+        .school-dropdown-header small {
+          color: #8a91a0;
+          font-size: 8.5px;
+          font-weight: 750;
+          letter-spacing: 0.4px;
+        }
+
+        .school-dropdown-list {
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+          max-height: 270px;
+          overflow: auto;
+          padding: 1px;
+        }
+
+        .school-dropdown-item {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          width: 100%;
+          padding: 10px 11px;
+          border: 1px solid transparent;
+          border-radius: 12px;
+          background: transparent;
+          color: #30384a;
+          font-family: inherit;
+          font-size: 12px;
+          font-weight: 700;
+          line-height: 1.35;
+          text-align: left;
+          cursor: pointer;
+          transition:
+            background 0.15s ease,
+            border-color 0.15s ease,
+            color 0.15s ease,
+            box-shadow 0.15s ease;
+        }
+
+        .school-dropdown-item:hover {
+          border-color: rgba(196, 181, 253, 0.55);
+          background: rgba(243, 232, 255, 0.7);
+          color: #5b21b6;
+        }
+
+        .school-dropdown-item.active {
+          border-color: rgba(167, 139, 250, 0.8);
+          background: linear-gradient(
+            135deg,
+            rgba(243, 232, 255, 0.96),
+            rgba(233, 213, 255, 0.68)
+          );
+          color: #4c1d95;
+          box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.9),
+            0 4px 12px rgba(124, 58, 237, 0.08);
+        }
+
+        .school-option-icon {
+          display: grid;
+          place-items: center;
+          width: 28px;
+          height: 28px;
+          flex: 0 0 28px;
+          border-radius: 9px;
+          background: rgba(124, 58, 237, 0.1);
+          color: #7c3aed;
+        }
+
+        .school-option-name {
+          flex: 1;
+          min-width: 0;
+          overflow-wrap: anywhere;
+        }
+
+        .school-option-check {
+          display: grid;
+          place-items: center;
+          width: 22px;
+          height: 22px;
+          flex: 0 0 22px;
+          border-radius: 50%;
+          background: rgba(124, 58, 237, 0.14);
+          color: #7c3aed;
+        }
+
+        @media (max-width: 980px) {
+          .academic-page-heading {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 14px;
+          }
+
+          .heading-controls {
+            width: 100%;
+            justify-content: flex-start;
+          }
+
+          .school-selector {
+            flex: 1 1 auto;
+            min-width: 0;
+          }
+        }
+
+        @media (max-width: 760px) {
+          .heading-controls {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 9px;
+          }
+
+          .school-selector {
+            flex: 1 1 auto;
+            min-width: 0;
+          }
+
+          .school-selector-trigger {
+            min-height: 54px;
+            padding: 8px 11px;
+            gap: 9px;
+            border-radius: 15px;
+          }
+
+          .school-selector-icon {
+            width: 34px;
+            height: 34px;
+            flex-basis: 34px;
+            border-radius: 10px;
+          }
+
+          .school-selector-copy strong {
+            font-size: 12px;
+          }
+
+          .school-dropdown {
+            left: 0;
+            right: 0;
+            width: 100%;
+            min-width: 0;
+            border-radius: 16px;
+          }
+
+          .school-dropdown-list {
+            max-height: 240px;
+          }
+
+          .school-dropdown-item {
+            min-height: 50px;
+            padding: 11px 12px;
+            font-size: 12.5px;
+          }
+
+          .school-option-icon {
+            width: 30px;
+            height: 30px;
+            flex-basis: 30px;
+          }
+
+          .heading-buttons {
+            width: 100%;
+            gap: 9px;
+          }
+
+          .heading-buttons > :global(*) {
+            flex: 1;
+            justify-content: center;
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .school-selector-trigger,
+          .school-dropdown,
+          .school-selector-chevron {
+            transition: none;
+            animation: none;
+          }
+        }
+      `}</style>
     </main>
   );
 }

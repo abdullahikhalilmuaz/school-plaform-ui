@@ -12,15 +12,14 @@ import {
   Wallet,
   ClipboardCheck,
   BarChart3,
-  Settings,
   Menu,
   X,
   LogOut,
   School,
   ChevronRight,
   CalendarDays,
+  ClipboardList,
 } from "lucide-react";
-// import api from "@/lib/api";
 import api, { SCHOOL_STORAGE_KEY } from "@/lib/api";
 import "./dashboard-layout.css";
 
@@ -55,6 +54,12 @@ const navigation = [
     label: "Academic Management",
     href: "/dashboard/academic",
     icon: BookOpen,
+    roles: ["super_admin", "school_admin", "teacher"],
+  },
+  {
+    label: "Examinations",
+    href: "/dashboard/examinations",
+    icon: ClipboardList,
     roles: ["super_admin", "school_admin", "teacher"],
   },
   {
@@ -132,6 +137,7 @@ export default function DashboardLayout({
     const loadUser = async () => {
       try {
         const response = await api.get("/auth/me");
+
         const currentUser =
           response.data?.data?.user ??
           response.data?.user ??
@@ -150,18 +156,39 @@ export default function DashboardLayout({
 
           if (active) setSchoolName("Parent Portal");
         } else {
-          // Read the currently selected school from the existing API context.
-          // This layout deliberately does not change school selection.
           const schoolsResponse = await api.get("/schools/my-schools");
+
           const schools =
             schoolsResponse.data?.data ?? schoolsResponse.data?.schools ?? [];
 
           if (active && Array.isArray(schools) && schools.length) {
-            setSchoolName(
-              schools.length === 1
-                ? schools[0].name
-                : "Multi-school organisation",
-            );
+            const storedSchoolId =
+              typeof window !== "undefined"
+                ? window.localStorage.getItem(SCHOOL_STORAGE_KEY)
+                : null;
+
+            const activeSchool = storedSchoolId
+              ? schools.find(
+                  (s: any) =>
+                    s._id === storedSchoolId || s.id === storedSchoolId,
+                )
+              : null;
+
+            if (activeSchool) {
+              setSchoolName(activeSchool.name);
+            } else if (schools.length === 1) {
+              if (typeof window !== "undefined") {
+                window.localStorage.setItem(
+                  SCHOOL_STORAGE_KEY,
+                  schools[0]._id || schools[0].id,
+                );
+              }
+              setSchoolName(schools[0].name);
+            } else {
+              setSchoolName("Select a school");
+            }
+          } else if (active) {
+            setSchoolName("No school assigned");
           }
         }
       } catch {
@@ -171,7 +198,7 @@ export default function DashboardLayout({
       }
     };
 
-    loadUser();
+    void loadUser();
 
     return () => {
       active = false;
@@ -193,6 +220,7 @@ export default function DashboardLayout({
 
   const activeLink = (href: string) => {
     if (href === "/dashboard") return pathname === href;
+
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 

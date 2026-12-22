@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -15,6 +15,8 @@ import {
   School,
   Pencil,
   CheckCircle2,
+  ChevronDown,
+  Check,
 } from "lucide-react";
 import api from "@/lib/api";
 import styles from "./students.module.css";
@@ -89,6 +91,7 @@ export default function StudentsPage() {
   const [schools, setSchools] = useState<SchoolType[]>([]);
   const [schoolId, setSchoolId] = useState("");
   const [userRole, setUserRole] = useState("");
+  const [schoolMenuOpen, setSchoolMenuOpen] = useState(false);
 
   const [students, setStudents] = useState<Student[]>([]);
   const [guardians, setGuardians] = useState<Guardian[]>([]);
@@ -138,6 +141,14 @@ export default function StudentsPage() {
     occupation: "",
     relationship: "Parent",
   });
+
+  const schoolDropdownRef = useRef<HTMLDivElement | null>(null);
+
+  const selectedSchool =
+    schools.find((school) => school._id === schoolId) || null;
+  const selectedSchoolName = selectedSchool
+    ? selectedSchool.name
+    : "No school selected";
 
   const headers = useCallback(
     () => ({ headers: { "x-school-id": schoolId } }),
@@ -214,6 +225,48 @@ export default function StudentsPage() {
   useEffect(() => {
     if (schoolId) loadSchoolData();
   }, [schoolId, loadSchoolData]);
+
+  useEffect(() => {
+    if (!schoolMenuOpen) return;
+
+    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
+      if (
+        schoolDropdownRef.current &&
+        !schoolDropdownRef.current.contains(event.target as Node)
+      ) {
+        setSchoolMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSchoolMenuOpen(false);
+    };
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("touchstart", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("touchstart", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [schoolMenuOpen]);
+
+  const handleSchoolChange = (nextSchoolId: string) => {
+    if (!nextSchoolId || nextSchoolId === schoolId) {
+      setSchoolMenuOpen(false);
+      return;
+    }
+
+    setSchoolId(nextSchoolId);
+    setSelectedStudent(null);
+    setStudentForClass(null);
+    setShowClassModal(false);
+    setError("");
+    setNotice("");
+    setSchoolMenuOpen(false);
+  };
 
   const submitStudent = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -434,47 +487,92 @@ export default function StudentsPage() {
             <p>Manage admissions, student records and parent information.</p>
           </div>
 
-          <button
-            className={styles.refreshButton}
-            onClick={loadSchoolData}
-            disabled={refreshing}
-          >
-            <RefreshCw size={16} className={refreshing ? styles.spinner : ""} />
-            Refresh
-          </button>
-        </section>
+          <div className="header-controls">
+            <div className="school-selector" ref={schoolDropdownRef}>
+              <button
+                type="button"
+                className="school-selector-trigger"
+                onClick={() => setSchoolMenuOpen((open) => !open)}
+                disabled={!schools.length}
+                aria-haspopup="listbox"
+                aria-expanded={schoolMenuOpen}
+                title={selectedSchoolName}
+              >
+                <span className="school-selector-icon">
+                  <School size={18} />
+                </span>
+                <span className="school-selector-copy">
+                  <small>ACTIVE SCHOOL</small>
+                  <strong>{selectedSchoolName}</strong>
+                </span>
+                <ChevronDown
+                  size={16}
+                  className={`school-selector-chevron ${
+                    schoolMenuOpen ? "open" : ""
+                  }`}
+                />
+              </button>
 
-        <section className={styles.schoolSelector}>
-          <div className={styles.schoolIcon}>
-            <School size={21} />
+              {schoolMenuOpen && schools.length > 0 && (
+                <div
+                  className="school-dropdown"
+                  role="listbox"
+                  aria-label="Select school"
+                >
+                  <div className="school-dropdown-header">
+                    <span>Switch school</span>
+                    <small>
+                      {schools.length}{" "}
+                      {schools.length === 1 ? "authorised" : "authorised"}
+                    </small>
+                  </div>
+
+                  <div className="school-dropdown-list">
+                    {schools.map((school) => {
+                      const active = school._id === schoolId;
+
+                      return (
+                        <button
+                          key={school._id}
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          className={`school-dropdown-item ${
+                            active ? "active" : ""
+                          }`}
+                          onClick={() => handleSchoolChange(school._id)}
+                        >
+                          <span className="school-option-icon">
+                            <School size={15} />
+                          </span>
+                          <span className="school-option-name">
+                            {school.name}
+                          </span>
+                          {active && (
+                            <span className="school-option-check">
+                              <Check size={14} />
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <button
+              className={styles.refreshButton}
+              onClick={loadSchoolData}
+              disabled={refreshing}
+            >
+              <RefreshCw
+                size={16}
+                className={refreshing ? styles.spinner : ""}
+              />
+              Refresh
+            </button>
           </div>
-
-          <div className={styles.schoolInfo}>
-            <span>Managing school</span>
-            <strong>
-              {schools.find((school) => school._id === schoolId)?.name ||
-                "No school selected"}
-            </strong>
-          </div>
-
-          <select
-            value={schoolId}
-            onChange={(event) => {
-              setSchoolId(event.target.value);
-              setSelectedStudent(null);
-              setStudentForClass(null);
-              setShowClassModal(false);
-              setError("");
-              setNotice("");
-            }}
-            aria-label="Select school"
-          >
-            {schools.map((school) => (
-              <option key={school._id} value={school._id}>
-                {school.name}
-              </option>
-            ))}
-          </select>
         </section>
 
         {error && (
@@ -730,7 +828,7 @@ export default function StudentsPage() {
               <div>
                 <span className={styles.eyebrow}>NEW STUDENT</span>
                 <h2>Student admission</h2>
-                <p>Enter the student's registration information.</p>
+                <p>Enter the student&apos;s registration information.</p>
               </div>
 
               <button onClick={() => setShowAdmission(false)}>
@@ -929,7 +1027,7 @@ export default function StudentsPage() {
               <div>
                 <span className={styles.eyebrow}>PARENT INFORMATION</span>
                 <h2>Register guardian</h2>
-                <p>Add a parent or guardian to the school's records.</p>
+                <p>Add a parent or guardian to the school&apos;s records.</p>
               </div>
 
               <button onClick={() => setShowGuardianForm(false)}>
@@ -1030,11 +1128,12 @@ export default function StudentsPage() {
                         occupation: e.target.value,
                       })
                     }
+                    placeholder="Occupation"
                   />
                 </label>
 
                 <label>
-                  Address
+                  Residential address
                   <input
                     value={guardianForm.address}
                     onChange={(e) =>
@@ -1043,6 +1142,7 @@ export default function StudentsPage() {
                         address: e.target.value,
                       })
                     }
+                    placeholder="House address"
                   />
                 </label>
               </div>
@@ -1057,7 +1157,7 @@ export default function StudentsPage() {
                 </button>
 
                 <button className={styles.primaryButton} disabled={saving}>
-                  {saving ? "Saving..." : "Register guardian"}
+                  {saving ? "Registering..." : "Register guardian"}
                 </button>
               </div>
             </form>
@@ -1077,49 +1177,32 @@ export default function StudentsPage() {
           <section className={styles.modal}>
             <div className={styles.modalHeading}>
               <div>
-                <span className={styles.eyebrow}>CLASS MANAGEMENT</span>
+                <span className={styles.eyebrow}>CLASS ASSIGNMENT</span>
                 <h2>
                   {getClassId(studentForClass.classId)
                     ? "Change student class"
                     : "Assign student class"}
                 </h2>
                 <p>
-                  {studentForClass.firstName} {studentForClass.lastName} ·{" "}
-                  {studentForClass.admissionNumber}
+                  {studentForClass.firstName} {studentForClass.middleName || ""}{" "}
+                  {studentForClass.lastName} ({studentForClass.admissionNumber})
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={closeClassAssignment}
-                disabled={assigning}
-              >
+              <button onClick={closeClassAssignment}>
                 <X />
               </button>
             </div>
 
             <form onSubmit={submitClassAssignment} className={styles.form}>
-              <div className={styles.profileGrid}>
-                <div>
-                  <span>Current class</span>
-                  <strong>{getClassName(studentForClass.classId)}</strong>
-                </div>
-
-                <div>
-                  <span>Student status</span>
-                  <strong>{studentForClass.status || "Active"}</strong>
-                </div>
-              </div>
-
               <label>
-                Select class *
+                Class *
                 <select
                   required
                   value={newClassId}
-                  onChange={(event) => setNewClassId(event.target.value)}
+                  onChange={(e) => setNewClassId(e.target.value)}
                 >
-                  <option value="">Choose a class</option>
-
+                  <option value="">Select class</option>
                   {classes.map((item) => (
                     <option key={item._id} value={item._id}>
                       {item.name} ({item.level} {item.arm})
@@ -1127,12 +1210,6 @@ export default function StudentsPage() {
                   ))}
                 </select>
               </label>
-
-              {classes.length === 0 && (
-                <p className={styles.empty}>
-                  No active classes are available for this school.
-                </p>
-              )}
 
               <div className={styles.modalActions}>
                 <button
@@ -1145,26 +1222,10 @@ export default function StudentsPage() {
                 </button>
 
                 <button
-                  type="submit"
                   className={styles.primaryButton}
-                  disabled={
-                    assigning ||
-                    !newClassId ||
-                    newClassId === getClassId(studentForClass.classId) ||
-                    classes.length === 0
-                  }
+                  disabled={assigning || !newClassId}
                 >
-                  {assigning ? (
-                    <>
-                      <Loader2 size={16} className={styles.spinner} />
-                      Saving...
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 size={16} />
-                      Save class assignment
-                    </>
-                  )}
+                  {assigning ? "Assigning..." : "Save class"}
                 </button>
               </div>
             </form>
@@ -1172,95 +1233,305 @@ export default function StudentsPage() {
         </div>
       )}
 
-      {selectedStudent && (
-        <div
-          className={styles.modalOverlay}
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              setSelectedStudent(null);
-            }
-          }}
-        >
-          <section className={styles.modal}>
-            <div className={styles.modalHeading}>
-              <div>
-                <span className={styles.eyebrow}>STUDENT PROFILE</span>
-                <h2>
-                  {selectedStudent.firstName} {selectedStudent.lastName}
-                </h2>
-                <p>{selectedStudent.admissionNumber}</p>
-              </div>
+      <style jsx>{`
+        .header-controls {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          flex: 0 1 auto;
+        }
 
-              <button onClick={() => setSelectedStudent(null)}>
-                <X />
-              </button>
-            </div>
+        .school-selector {
+          position: relative;
+          flex: 0 1 340px;
+          min-width: 260px;
+        }
 
-            <div className={styles.profileGrid}>
-              <div>
-                <span>First name</span>
-                <strong>{selectedStudent.firstName}</strong>
-              </div>
+        .school-selector-trigger {
+          display: flex;
+          align-items: center;
+          gap: 11px;
+          width: 100%;
+          min-height: 56px;
+          padding: 9px 13px;
+          border: 1px solid rgba(255, 255, 255, 0.85);
+          border-radius: 16px;
+          background: linear-gradient(
+            135deg,
+            rgba(255, 255, 255, 0.82) 0%,
+            rgba(250, 245, 255, 0.55) 100%
+          );
+          box-shadow:
+            0 10px 28px rgba(35, 24, 70, 0.08),
+            inset 0 1px 0 rgba(255, 255, 255, 0.95),
+            inset 0 -1px 0 rgba(255, 255, 255, 0.35);
+          backdrop-filter: blur(22px) saturate(170%);
+          -webkit-backdrop-filter: blur(22px) saturate(170%);
+          cursor: pointer;
+          text-align: left;
+          transition:
+            border-color 0.18s ease,
+            box-shadow 0.18s ease,
+            transform 0.14s ease;
+        }
 
-              <div>
-                <span>Middle name</span>
-                <strong>{selectedStudent.middleName || "—"}</strong>
-              </div>
+        .school-selector-trigger:hover:not(:disabled) {
+          border-color: rgba(196, 181, 253, 0.9);
+          box-shadow:
+            0 14px 34px rgba(124, 58, 237, 0.12),
+            inset 0 1px 0 rgba(255, 255, 255, 0.95);
+          transform: translateY(-1px);
+        }
 
-              <div>
-                <span>Last name</span>
-                <strong>{selectedStudent.lastName}</strong>
-              </div>
+        .school-selector-trigger:focus-visible {
+          outline: 3px solid rgba(147, 51, 234, 0.22);
+          outline-offset: 2px;
+        }
 
-              <div>
-                <span>Gender</span>
-                <strong className={styles.capitalize}>
-                  {selectedStudent.gender}
-                </strong>
-              </div>
+        .school-selector-trigger:disabled {
+          opacity: 0.55;
+          cursor: not-allowed;
+        }
 
-              <div>
-                <span>Class</span>
-                <strong>{getClassName(selectedStudent.classId)}</strong>
-              </div>
+        .school-selector-icon {
+          display: grid;
+          place-items: center;
+          width: 36px;
+          height: 36px;
+          flex: 0 0 36px;
+          border-radius: 11px;
+          color: #fff;
+          background: linear-gradient(135deg, #a855f7 0%, #7c3aed 100%);
+          box-shadow:
+            0 6px 14px rgba(124, 58, 237, 0.26),
+            inset 0 1px 0 rgba(255, 255, 255, 0.35);
+        }
 
-              <div>
-                <span>Date of birth</span>
-                <strong>{dateLabel(selectedStudent.dateOfBirth)}</strong>
-              </div>
+        .school-selector-copy {
+          display: flex;
+          flex-direction: column;
+          gap: 3px;
+          min-width: 0;
+          flex: 1;
+        }
 
-              <div>
-                <span>Admission date</span>
-                <strong>{dateLabel(selectedStudent.admissionDate)}</strong>
-              </div>
+        .school-selector-copy small {
+          color: #8a7fa3;
+          font-size: 8.5px;
+          font-weight: 850;
+          letter-spacing: 1px;
+        }
 
-              <div>
-                <span>Status</span>
-                <strong>{selectedStudent.status || "Active"}</strong>
-              </div>
-            </div>
+        .school-selector-copy strong {
+          overflow: hidden;
+          color: #2a2040;
+          font-size: 12.5px;
+          font-weight: 800;
+          line-height: 1.3;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
 
-            {isAdmin && (
-              <button
-                className={styles.primaryButton}
-                onClick={() => openClassAssignment(selectedStudent)}
-              >
-                <Pencil size={16} />
-                {getClassId(selectedStudent.classId)
-                  ? "Change class"
-                  : "Assign class"}
-              </button>
-            )}
+        .school-selector-chevron {
+          flex: 0 0 auto;
+          color: #8b73c4;
+          transition: transform 0.2s ease;
+        }
 
-            <button
-              className={styles.cancelButton}
-              onClick={() => setSelectedStudent(null)}
-            >
-              Close profile
-            </button>
-          </section>
-        </div>
-      )}
+        .school-selector-chevron.open {
+          transform: rotate(180deg);
+        }
+
+        .school-dropdown {
+          position: absolute;
+          top: calc(100% + 9px);
+          right: 0;
+          z-index: 60;
+          width: min(100%, 360px);
+          min-width: 280px;
+          padding: 8px;
+          border: 1px solid rgba(255, 255, 255, 0.95);
+          border-radius: 18px;
+          background: linear-gradient(
+            145deg,
+            rgba(255, 255, 255, 0.94) 0%,
+            rgba(247, 243, 255, 0.86) 100%
+          );
+          box-shadow:
+            0 24px 64px rgba(35, 24, 70, 0.18),
+            0 4px 14px rgba(124, 58, 237, 0.08),
+            inset 0 1px 0 rgba(255, 255, 255, 0.98);
+          backdrop-filter: blur(28px) saturate(180%);
+          -webkit-backdrop-filter: blur(28px) saturate(180%);
+          animation: dropdownIn 0.16s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        @keyframes dropdownIn {
+          from {
+            opacity: 0;
+            transform: translateY(-6px) scale(0.98);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+          }
+        }
+
+        .school-dropdown-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          padding: 8px 10px 7px;
+          color: #7c3aed;
+          font-size: 9px;
+          font-weight: 850;
+          letter-spacing: 0.9px;
+          text-transform: uppercase;
+        }
+
+        .school-dropdown-header small {
+          color: #8a91a0;
+          font-size: 8.5px;
+          font-weight: 750;
+          letter-spacing: 0.4px;
+        }
+
+        .school-dropdown-list {
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+          max-height: 270px;
+          overflow: auto;
+          padding: 1px;
+        }
+
+        .school-dropdown-item {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          width: 100%;
+          padding: 10px 11px;
+          border: 1px solid transparent;
+          border-radius: 12px;
+          background: transparent;
+          color: #30384a;
+          font-family: inherit;
+          font-size: 12px;
+          font-weight: 700;
+          line-height: 1.35;
+          text-align: left;
+          cursor: pointer;
+          transition:
+            background 0.15s ease,
+            border-color 0.15s ease,
+            color 0.15s ease,
+            box-shadow 0.15s ease;
+        }
+
+        .school-dropdown-item:hover {
+          border-color: rgba(196, 181, 253, 0.55);
+          background: rgba(243, 232, 255, 0.7);
+          color: #5b21b6;
+        }
+
+        .school-dropdown-item.active {
+          border-color: rgba(167, 139, 250, 0.8);
+          background: linear-gradient(
+            135deg,
+            rgba(243, 232, 255, 0.96),
+            rgba(233, 213, 255, 0.68)
+          );
+          color: #4c1d95;
+          box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.9),
+            0 4px 12px rgba(124, 58, 237, 0.08);
+        }
+
+        .school-option-icon {
+          display: grid;
+          place-items: center;
+          width: 28px;
+          height: 28px;
+          flex: 0 0 28px;
+          border-radius: 9px;
+          background: rgba(124, 58, 237, 0.1);
+          color: #7c3aed;
+        }
+
+        .school-option-name {
+          flex: 1;
+          min-width: 0;
+          overflow-wrap: anywhere;
+        }
+
+        .school-option-check {
+          display: grid;
+          place-items: center;
+          width: 22px;
+          height: 22px;
+          flex: 0 0 22px;
+          border-radius: 50%;
+          background: rgba(124, 58, 237, 0.14);
+          color: #7c3aed;
+        }
+
+        @media (max-width: 760px) {
+          .header-controls {
+            width: 100%;
+            align-items: stretch;
+            gap: 9px;
+          }
+          .school-selector {
+            flex: 1 1 auto;
+            min-width: 0;
+          }
+          .school-selector-trigger {
+            min-height: 54px;
+            padding: 8px 11px;
+            gap: 9px;
+            border-radius: 15px;
+          }
+          .school-selector-icon {
+            width: 34px;
+            height: 34px;
+            flex-basis: 34px;
+            border-radius: 10px;
+          }
+          .school-selector-copy strong {
+            font-size: 12px;
+          }
+          .school-dropdown {
+            left: 0;
+            right: 0;
+            width: 100%;
+            min-width: 0;
+            border-radius: 16px;
+          }
+          .school-dropdown-list {
+            max-height: 240px;
+          }
+          .school-dropdown-item {
+            min-height: 50px;
+            padding: 11px 12px;
+            font-size: 12.5px;
+          }
+          .school-option-icon {
+            width: 30px;
+            height: 30px;
+            flex-basis: 30px;
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .school-selector-trigger,
+          .school-dropdown,
+          .school-selector-chevron {
+            transition: none;
+            animation: none;
+          }
+        }
+      `}</style>
     </main>
   );
 }
