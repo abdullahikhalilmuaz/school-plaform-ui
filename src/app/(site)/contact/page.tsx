@@ -116,21 +116,6 @@ export default function ContactPage() {
             </article>
           </div>
 
-          <div className={styles.callout}>
-            <strong>Telephone and email details:</strong> Direct phone numbers
-            and email addresses for the campuses have not been published on
-            this website yet. For immediate assistance, please visit the campus
-            administration office. Public social updates are available on{" "}
-            <a
-              href={INSTAGRAM_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ textDecoration: "underline", fontWeight: 700 }}
-            >
-              Instagram @daura.g.a.i.s
-            </a>
-            .
-          </div>
         </section>
 
         <section className={styles.section}>
