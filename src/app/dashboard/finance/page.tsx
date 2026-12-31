@@ -411,6 +411,13 @@ export default function FinancePage() {
               <FileBarChart size={17} /> Finance Reports
             </Link>
 
+            <Link
+              href="/dashboard/finance/coverage"
+              className={styles.secondaryButton}
+            >
+              <FileText size={17} /> Invoice Coverage
+            </Link>
+
             <button
               className={styles.refreshButton}
               onClick={() => void loadData()}

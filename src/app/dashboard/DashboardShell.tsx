@@ -10,6 +10,7 @@ import {
   BriefcaseBusiness,
   BookOpen,
   Wallet,
+  FileText,
   ClipboardCheck,
   BarChart3,
   Menu,
@@ -63,9 +64,21 @@ const navigation = [
     roles: ["super_admin", "school_admin", "teacher"],
   },
   {
+    label: "Examination Marking",
+    href: "/dashboard/examinations/marking-center",
+    icon: ClipboardCheck,
+    roles: ["super_admin", "school_admin", "teacher"],
+  },
+  {
     label: "Finance",
     href: "/dashboard/finance",
     icon: Wallet,
+    roles: ["super_admin", "school_admin", "bursar"],
+  },
+  {
+    label: "Invoice Coverage",
+    href: "/dashboard/finance/coverage",
+    icon: FileText,
     roles: ["super_admin", "school_admin", "bursar"],
   },
   {
@@ -114,6 +127,12 @@ const navigation = [
     label: "Attendance",
     href: "/dashboard/parent/attendance",
     icon: CalendarDays,
+    roles: ["parent"],
+  },
+  {
+    label: "Examination Results",
+    href: "/dashboard/parent/results",
+    icon: ClipboardCheck,
     roles: ["parent"],
   },
 ];

@@ -373,6 +373,31 @@ export default function ParentOverviewPage() {
             />
           </span>
         </Link>
+        <Link
+          href="/dashboard/parent/results"
+          className={styles.panel}
+          style={{ textDecoration: "none", color: "inherit" }}
+        >
+          <div className={styles.statTop}>
+            Examination results{" "}
+            <span className={styles.statIcon}>
+              <GraduationCap size={18} />
+            </span>
+          </div>
+          <h2 style={{ fontSize: 17, margin: "14px 0 7px" }}>
+            Published student scores
+          </h2>
+          <p style={{ color: "#91899d", fontSize: 12, margin: "0 0 15px" }}>
+            View the published CBT and written assessment results for your children.
+          </p>
+          <span style={{ color: "#7137bd", fontSize: 12, fontWeight: 800 }}>
+            View results{" "}
+            <ArrowRight
+              size={14}
+              style={{ display: "inline", verticalAlign: "middle" }}
+            />
+          </span>
+        </Link>
       </section>
 
       <footer className={styles.footerNote}>
