@@ -24,6 +24,7 @@ export default function PublicHeader() {
           <Link href="/about">About</Link>
           <Link href="/academics">Academics</Link>
           <Link href="/admissions">Admissions</Link>
+          <Link href="/answers">Answers</Link>
 
           <details className={styles.navDropdown}>
             <summary>
@@ -57,6 +58,7 @@ export default function PublicHeader() {
             <Link href="/academics/primary">Primary School</Link>
             <Link href="/academics/secondary">Secondary School</Link>
             <Link href="/admissions">Admissions</Link>
+            <Link href="/answers">Parent Answers</Link>
             <Link href="/facilities">Facilities</Link>
             <Link href="/gallery">Gallery</Link>
             <Link href="/news">News &amp; Updates</Link>

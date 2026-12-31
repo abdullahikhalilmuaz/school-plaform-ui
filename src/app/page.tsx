@@ -278,6 +278,67 @@ export default function HomePage() {
 
       <section className={styles.sectionAlt}>
         <div className={styles.sectionInner}>
+          <span className={styles.sectionEyebrow}>PARENT ANSWERS</span>
+          <h2 className={styles.sectionTitle}>Specific answers for parents</h2>
+          <p className={styles.sectionLead}>
+            Quick answers to the questions parents ask most — school fees,
+            Islamiya at Daura, and the Daura class pathway.
+          </p>
+
+          <div className={styles.levelsGrid}>
+            <Link href="/answers/school-fees" className={styles.levelCard}>
+              <span className={styles.levelIcon} aria-hidden="true">
+                <FileText size={22} />
+              </span>
+              <h3 className={styles.levelTitle}>School fees</h3>
+              <p className={styles.levelText}>
+                Published 2026/2027 fees for Daura and Zango campuses, including
+                holiday-payment discounts.
+              </p>
+              <span className={styles.levelMore}>
+                View fees <ArrowRight size={14} aria-hidden="true" />
+              </span>
+            </Link>
+
+            <Link
+              href="/answers/islamiya-programme-daura"
+              className={styles.levelCard}
+            >
+              <span className={styles.levelIcon} aria-hidden="true">
+                <BookOpen size={22} />
+              </span>
+              <h3 className={styles.levelTitle}>Islamiya at Daura</h3>
+              <p className={styles.levelText}>
+                How Islamiya is offered alongside the Smart classes at the Daura
+                campus and how the termly fee is calculated.
+              </p>
+              <span className={styles.levelMore}>
+                Islamiya details <ArrowRight size={14} aria-hidden="true" />
+              </span>
+            </Link>
+
+            <Link
+              href="/answers/daura-class-pathway"
+              className={styles.levelCard}
+            >
+              <span className={styles.levelIcon} aria-hidden="true">
+                <GraduationCap size={22} />
+              </span>
+              <h3 className={styles.levelTitle}>Daura class pathway</h3>
+              <p className={styles.levelText}>
+                From Smart and Primary through JSS to SSS Science and Art
+                streams at the Daura campus.
+              </p>
+              <span className={styles.levelMore}>
+                Class pathway <ArrowRight size={14} aria-hidden="true" />
+              </span>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <section className={styles.section}>
+        <div className={styles.sectionInner}>
           <span className={styles.sectionEyebrow}>WHY GREAT ACHIEVERS</span>
           <h2 className={styles.sectionTitle}>
             Character, structure and community

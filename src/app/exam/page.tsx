@@ -131,6 +131,7 @@ export default function StudentExamPage() {
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestAnswers = useRef<Record<string, string | string[]>>({});
   const submittingRef = useRef(false);
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
 
   const saveAnswers = useCallback(
     async (values: Record<string, string | string[]>) => {
@@ -163,16 +164,23 @@ export default function StudentExamPage() {
       setSubmitting(true);
       setError("");
 
-      try {
-        await api.put(
-          "/examinations/student/attempt/answers",
-          { answers: latestAnswers.current },
-          { headers: { Authorization: `Bearer ${token}` } },
-        ).catch(() => undefined);
+      // Cancel a delayed autosave. Its latest value is included below.
+      if (saveTimer.current) {
+        clearTimeout(saveTimer.current);
+        saveTimer.current = null;
+      }
 
+      // Capture the exact answers currently displayed to the student.
+      const finalAnswers = { ...latestAnswers.current };
+
+      try {
+        // Finish any autosave already in progress before submitting.
+        await saveQueue.current.catch(() => undefined);
+
+        // The backend validates and saves this final answer payload.
         await api.post(
           "/examinations/student/attempt/submit",
-          {},
+          { answers: finalAnswers },
           { headers: { Authorization: `Bearer ${token}` } },
         );
 
@@ -194,7 +202,6 @@ export default function StudentExamPage() {
     },
     [token],
   );
-
   const verifyCode = async (event: React.FormEvent) => {
     event.preventDefault();
     setError("");
@@ -322,7 +329,9 @@ export default function StudentExamPage() {
     if (saveTimer.current) clearTimeout(saveTimer.current);
 
     saveTimer.current = setTimeout(() => {
-      void saveAnswers(next);
+      saveQueue.current = saveQueue.current
+        .catch(() => undefined)
+        .then(() => saveAnswers(next));
     }, 700);
   };
 
