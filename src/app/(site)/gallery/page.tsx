@@ -1,48 +1,42 @@
 import Link from "next/link";
 import { ArrowRight, GraduationCap, Users } from "lucide-react";
 import JsonLd from "@/components/JsonLd";
-import { buildPageMetadata, INSTAGRAM_URL } from "@/lib/seo";
+import SchoolGallery from "@/components/SchoolGallery";
+import {
+  absoluteUrl,
+  buildPageMetadata,
+  INSTAGRAM_URL,
+} from "@/lib/seo";
 import { breadcrumbJsonLd, webPageJsonLd } from "@/lib/structured-data";
+import { galleryItems } from "@/lib/gallery-data";
 import styles from "@/styles/public-site.module.css";
 
 export const metadata = buildPageMetadata({
   title: "School Gallery & Campus Life",
   description:
-    "Explore moments from school life, graduation celebrations and learning activities at Great Achievers International Schools in Daura and Zango, Katsina State.",
+    "Explore moments from school life, awards of excellence, science laboratory sessions and learning activities at Great Achievers International Schools in Daura and Zango, Katsina State.",
   path: "/gallery",
   keywords: [
     "Great Achievers school photos",
     "Daura Great Achievers International School",
     "Zango school gallery",
+    "Great Achievers awards",
   ],
 });
 
-const galleryItems = [
-  {
-    title: "Graduation & Student Milestones",
-    description:
-      "Celebrating pupils and students as they complete important stages of their education at Great Achievers International Schools.",
-    visualLabel: "Graduation and student achievement moments",
-  },
-  {
-    title: "Smart & Islamiya Foundations",
-    description:
-      "Early years and Smart Basic learning in Daura, where young pupils build literacy, numeracy, confidence and faith-informed values.",
-    visualLabel: "Early years and Smart Islamiya learning",
-  },
-  {
-    title: "Primary School Learning",
-    description:
-      "Classroom life and foundational learning for Primary pupils across the Daura and Zango campuses.",
-    visualLabel: "Primary pupils learning together",
-  },
-  {
-    title: "Secondary School Life",
-    description:
-      "Junior and Senior Secondary students progressing through Science and Art pathways at the Daura campus.",
-    visualLabel: "Secondary school students in class",
-  },
-];
+const galleryJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "ImageGallery",
+  name: "Great Achievers International Schools Gallery",
+  description:
+    "Photos of awards, science learning and campus life at Great Achievers International Schools in Daura and Zango.",
+  image: galleryItems.slice(0, 12).map((item) => ({
+    "@type": "ImageObject",
+    contentUrl: absoluteUrl(item.src),
+    name: item.title,
+    description: item.description,
+  })),
+};
 
 export default function GalleryPage() {
   return (
@@ -53,12 +47,13 @@ export default function GalleryPage() {
             path: "/gallery",
             name: "Gallery & Campus Life — Great Achievers International Schools",
             description:
-              "Visual overview of school life and milestones at Daura and Zango campuses.",
+              "Visual overview of school life, awards and learning at Daura and Zango campuses.",
           }),
           breadcrumbJsonLd([
             { name: "Home", path: "/" },
             { name: "Gallery", path: "/gallery" },
           ]),
+          galleryJsonLd,
         ]}
       />
 
@@ -72,37 +67,32 @@ export default function GalleryPage() {
           <p className={styles.eyebrow}>SCHOOL LIFE</p>
           <h1 className={styles.h1}>School Life &amp; Gallery</h1>
           <p className={styles.lead}>
-            A glimpse into the stages, celebrations and community moments that
-            shape life at Great Achievers International Schools.
+            A glimpse into the awards, practical learning and community moments
+            that shape life at Great Achievers International Schools across
+            Daura and Zango.
           </p>
+          <div className={styles.heroActions}>
+            <Link href="/admissions" className={styles.buttonPrimary}>
+              Admissions <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+            <Link href="/contact" className={styles.buttonSecondary}>
+              Visit the school
+            </Link>
+          </div>
         </div>
       </section>
 
       <div className={styles.content}>
         <section className={styles.section}>
-          <h2 className={styles.sectionTitle}>Moments from our school community</h2>
+          <h2 className={styles.sectionTitle}>
+            Moments from our school community
+          </h2>
           <p className={styles.sectionLead}>
-            Official school photographs can be added here as they are supplied
-            by the campuses. Below are the core areas of school life.
+            Tap any photo to open the viewer. Use the category buttons to browse
+            awards, science laboratory sessions and campus community moments.
           </p>
 
-          <div className={styles.galleryGrid}>
-            {galleryItems.map((item) => (
-              <figure key={item.title} className={styles.galleryCard}>
-                <div
-                  className={styles.galleryVisual}
-                  role="img"
-                  aria-label={item.visualLabel}
-                >
-                  {item.title}
-                </div>
-                <figcaption className={styles.galleryCaption}>
-                  <h3>{item.title}</h3>
-                  <p>{item.description}</p>
-                </figcaption>
-              </figure>
-            ))}
-          </div>
+          <SchoolGallery items={galleryItems} />
 
           <div className={styles.inlineLinks}>
             <a
@@ -111,7 +101,8 @@ export default function GalleryPage() {
               rel="noopener noreferrer"
               className={styles.inlineLink}
             >
-              View public updates on Instagram <ArrowRight size={14} aria-hidden="true" />
+              View public updates on Instagram{" "}
+              <ArrowRight size={14} aria-hidden="true" />
             </a>
             <Link href="/news" className={styles.inlineLink}>
               School news &amp; updates
@@ -119,11 +110,15 @@ export default function GalleryPage() {
             <Link href="/contact" className={styles.inlineLink}>
               Contact the school <Users size={14} aria-hidden="true" />
             </Link>
+            <Link href="/admissions" className={styles.inlineLink}>
+              Admissions information <GraduationCap size={14} aria-hidden="true" />
+            </Link>
           </div>
 
           <p className={styles.note}>
-            Authentic campus photographs should be added to the project’s
-            public assets before launch for the best visual and SEO experience.
+            More photographs from both campuses will be added as they are
+            supplied. Follow the school&apos;s public Instagram for recent
+            updates.
           </p>
         </section>
       </div>

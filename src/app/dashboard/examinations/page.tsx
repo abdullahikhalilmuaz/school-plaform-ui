@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -57,6 +58,8 @@ type Exam = {
   durationMinutes: number;
   questionCount: number;
   totalMarks: number;
+  objectiveWeight?: number;
+  theoryWeight?: number;
   subjectId?: string | { _id: string; name?: string; code?: string };
   classIds?: Array<
     string | { _id: string; name?: string; level?: string; arm?: string }
@@ -77,6 +80,8 @@ type ExamForm = {
   durationMinutes: number;
   questionCount: number;
   totalMarks: number;
+  objectiveWeight: number;
+  theoryWeight: number;
   startWindowAt: string;
   startWindowEnd: string;
   markingStartAt: string;
@@ -111,6 +116,8 @@ const initialForm: ExamForm = {
   durationMinutes: 60,
   questionCount: 40,
   totalMarks: 100,
+  objectiveWeight: 50,
+  theoryWeight: 50,
   startWindowAt: "",
   startWindowEnd: "",
   markingStartAt: "",
@@ -230,6 +237,12 @@ export default function ExaminationsPage() {
   const [processingExamId, setProcessingExamId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [editingWeights, setEditingWeights] = useState<{
+    examId: string;
+    objectiveWeight: number;
+    theoryWeight: number;
+  } | null>(null);
+  const [savingWeightsExamId, setSavingWeightsExamId] = useState<string | null>(null);
 
   const requestSeqRef = useRef(0);
   const schoolDropdownRef = useRef<HTMLDivElement | null>(null);
@@ -515,6 +528,8 @@ export default function ExaminationsPage() {
       setSelectedSchoolId(nextSchoolId);
       setSchoolMenuOpen(false);
       setProcessingExamId(null);
+      setEditingWeights(null);
+      setSavingWeightsExamId(null);
       setCreating(false);
       setExams([]);
       setClasses([]);
@@ -582,6 +597,102 @@ export default function ExaminationsPage() {
     setForm((current) => ({ ...current, classIds: [] }));
   };
 
+  const updateFormWeight = (
+    field: "objectiveWeight" | "theoryWeight",
+    rawValue: string,
+  ) => {
+    const parsed = Number(rawValue);
+    const value = Number.isFinite(parsed)
+      ? Math.max(0, Math.min(100, parsed))
+      : 0;
+    setForm((current) =>
+      field === "objectiveWeight"
+        ? { ...current, objectiveWeight: value, theoryWeight: 100 - value }
+        : { ...current, theoryWeight: value, objectiveWeight: 100 - value },
+    );
+  };
+
+  const beginWeightEdit = (exam: Exam) => {
+    setError("");
+    setMessage("");
+    setEditingWeights({
+      examId: exam._id,
+      objectiveWeight: Number(exam.objectiveWeight ?? 50),
+      theoryWeight: Number(exam.theoryWeight ?? 50),
+    });
+  };
+
+  const updateEditingWeight = (
+    field: "objectiveWeight" | "theoryWeight",
+    rawValue: string,
+  ) => {
+    const parsed = Number(rawValue);
+    const value = Number.isFinite(parsed)
+      ? Math.max(0, Math.min(100, parsed))
+      : 0;
+    setEditingWeights((current) => {
+      if (!current) return current;
+      return field === "objectiveWeight"
+        ? { ...current, objectiveWeight: value, theoryWeight: 100 - value }
+        : { ...current, theoryWeight: value, objectiveWeight: 100 - value };
+    });
+  };
+
+  const saveExamWeights = async (examId: string) => {
+    if (!editingWeights || editingWeights.examId !== examId) return;
+
+    const { objectiveWeight, theoryWeight } = editingWeights;
+    if (
+      objectiveWeight < 0 ||
+      theoryWeight < 0 ||
+      objectiveWeight > 100 ||
+      theoryWeight > 100 ||
+      Math.abs(objectiveWeight + theoryWeight - 100) > 0.01
+    ) {
+      setError("CBT and written assessment weights must add up to exactly 100%.");
+      return;
+    }
+
+    const seq = requestSeqRef.current;
+    setSavingWeightsExamId(examId);
+    setError("");
+    setMessage("");
+
+    try {
+      const response = await api.patch(`/examinations/${examId}/weights`, {
+        objectiveWeight,
+        theoryWeight,
+      });
+      if (seq !== requestSeqRef.current) return;
+
+      const saved = response.data?.data || {};
+      setExams((current) =>
+        current.map((exam) =>
+          exam._id === examId
+            ? {
+                ...exam,
+                objectiveWeight: Number(saved.objectiveWeight ?? objectiveWeight),
+                theoryWeight: Number(saved.theoryWeight ?? theoryWeight),
+              }
+            : exam,
+        ),
+      );
+      setEditingWeights(null);
+      setMessage(
+        response.data?.message ||
+          "Question weights updated. Existing questions were preserved.",
+      );
+    } catch (err: any) {
+      if (seq !== requestSeqRef.current) return;
+      setError(
+        err.response?.data?.message ||
+          "Could not update the examination question weights.",
+      );
+    } finally {
+      if (seq === requestSeqRef.current) setSavingWeightsExamId(null);
+    }
+  };
+
   const create = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
@@ -628,10 +739,23 @@ export default function ExaminationsPage() {
         markingEnd <= markingStart
       ) {
         setError(
-          "The theory marking deadline must be later than its opening date.",
+          "The written assessment deadline must be later than its opening date.",
         );
         return;
       }
+    }
+
+    if (
+      !Number.isFinite(form.objectiveWeight) ||
+      !Number.isFinite(form.theoryWeight) ||
+      form.objectiveWeight < 0 ||
+      form.theoryWeight < 0 ||
+      form.objectiveWeight > 100 ||
+      form.theoryWeight > 100 ||
+      Math.abs(form.objectiveWeight + form.theoryWeight - 100) > 0.01
+    ) {
+      setError("CBT and written assessment weights must add up to exactly 100%.");
+      return;
     }
 
     if (form.requireFee && form.feeAmount <= 0) {
@@ -1305,11 +1429,48 @@ export default function ExaminationsPage() {
                       />
                     </div>
                     <small>Maximum score for the complete examination.</small>
+                    </div>
                   </div>
-                </div>
-              </section>
 
-              <section className="form-section">
+                  <div className="field-grid two-columns weight-config-grid">
+                    <div className="field">
+                      <label htmlFor="exam-objective-weight">CBT objective score (%)</label>
+                      <input
+                        id="exam-objective-weight"
+                        className="field-control"
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="1"
+                        required
+                        value={form.objectiveWeight}
+                        onChange={(event) =>
+                          updateFormWeight("objectiveWeight", event.target.value)
+                        }
+                      />
+                      <small>Percentage of the final score earned from automatically marked CBT questions.</small>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="exam-theory-weight">Written examination score (%)</label>
+                      <input
+                        id="exam-theory-weight"
+                        className="field-control"
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="1"
+                        required
+                        value={form.theoryWeight}
+                        onChange={(event) =>
+                          updateFormWeight("theoryWeight", event.target.value)
+                        }
+                      />
+                      <small>Percentage of the final score earned in the separate paper-based examination. Teachers enter each student’s mark out of 100. Both percentages total 100%.</small>
+                    </div>
+                  </div>
+                </section>
+
+                <section className="form-section">
                 <div className="section-heading">
                   <span className="section-number">04</span>
                   <div>
@@ -1372,7 +1533,7 @@ export default function ExaminationsPage() {
                 <div className="section-heading">
                   <span className="section-number">05</span>
                   <div>
-                    <h3>Theory marking period</h3>
+                    <h3>Written assessment marking period</h3>
                     <p>
                       Optional dates that control when teachers can mark written
                       answers.
@@ -1395,7 +1556,7 @@ export default function ExaminationsPage() {
                         }
                       />
                     </div>
-                    <small>Optional opening date for theory marking.</small>
+                    <small>Optional opening date for written assessment marking.</small>
                   </div>
 
                   <div className="field">
@@ -1413,7 +1574,7 @@ export default function ExaminationsPage() {
                       />
                     </div>
                     <small>
-                      Optional deadline after which theory marks cannot be
+                      Optional deadline after which written assessment marks cannot be
                       changed.
                     </small>
                   </div>
@@ -1655,6 +1816,76 @@ export default function ExaminationsPage() {
                       </div>
                     </div>
 
+                    <div className="exam-weight-row">
+                      <div className="exam-weight-value">
+                        <span>OBJECTIVE</span>
+                        <strong>{Number(exam.objectiveWeight ?? 50)}%</strong>
+                      </div>
+                      <div className="exam-weight-value">
+                        <span>WRITTEN</span>
+                        <strong>{Number(exam.theoryWeight ?? 50)}%</strong>
+                      </div>
+                      <small>CBT contains objective questions only. Teachers enter the separate written-paper mark.</small>
+                    </div>
+
+                    {editingWeights?.examId === exam._id && (
+                      <div className="weight-editor">
+                        <div className="field-grid two-columns">
+                          <div className="field">
+                            <label htmlFor={`edit-objective-${exam._id}`}>Objective weight (%)</label>
+                            <input
+                              id={`edit-objective-${exam._id}`}
+                              className="field-control"
+                              type="number"
+                              min="0"
+                              max="100"
+                              step="1"
+                              value={editingWeights.objectiveWeight}
+                              onChange={(event) =>
+                                updateEditingWeight("objectiveWeight", event.target.value)
+                              }
+                            />
+                          </div>
+                          <div className="field">
+                            <label htmlFor={`edit-theory-${exam._id}`}>Written assessment (%)</label>
+                            <input
+                              id={`edit-theory-${exam._id}`}
+                              className="field-control"
+                              type="number"
+                              min="0"
+                              max="100"
+                              step="1"
+                              value={editingWeights.theoryWeight}
+                              onChange={(event) =>
+                                updateEditingWeight("theoryWeight", event.target.value)
+                              }
+                            />
+                          </div>
+                        </div>
+                        <small className="weight-editor-note">
+                          Both percentages must total 100%. This update is limited to draft examinations with no student attempts. The written component is marked separately by teachers.
+                        </small>
+                        <div className="weight-editor-actions">
+                          <button
+                            type="button"
+                            className="button button-glass action-button"
+                            onClick={() => setEditingWeights(null)}
+                            disabled={savingWeightsExamId === exam._id}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            className="button button-primary action-button"
+                            onClick={() => void saveExamWeights(exam._id)}
+                            disabled={savingWeightsExamId === exam._id}
+                          >
+                            {savingWeightsExamId === exam._id ? "Saving..." : "Save weights"}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
                     {exam.requireFee && (
                       <div className="fee-warning">
                         This examination requires a fee of ₦
@@ -1684,6 +1915,17 @@ export default function ExaminationsPage() {
                         <Users size={16} />
                         View Student Codes
                       </Link>
+
+                      {exam.status === "draft" && (
+                        <button
+                          type="button"
+                          className="button button-glass action-button"
+                          onClick={() => beginWeightEdit(exam)}
+                          disabled={isProcessing || savingWeightsExamId === exam._id}
+                        >
+                          Edit weights
+                        </button>
+                      )}
 
                       {exam.status === "draft" && (
                         <button
@@ -1743,7 +1985,7 @@ export default function ExaminationsPage() {
                         className="button button-glass action-button"
                       >
                         <FileText size={16} />
-                        Theory Marking
+                        Written Assessment Marks
                       </Link>
                     </div>
                   </article>
@@ -3375,6 +3617,67 @@ export default function ExaminationsPage() {
           flex-wrap: wrap;
           gap: 8px;
           margin-top: 15px;
+        }
+
+        .exam-weight-row {
+          display: flex;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 12px 18px;
+          padding: 12px 0;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.7);
+        }
+
+        .exam-weight-value {
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          color: #7b718f;
+          font-size: 10px;
+        }
+
+        .exam-weight-value span {
+          font-size: 8px;
+          font-weight: 850;
+          letter-spacing: 0.7px;
+        }
+
+        .exam-weight-value strong {
+          color: #6d28d9;
+          font-size: 12px;
+          font-weight: 850;
+        }
+
+        .exam-weight-row > small {
+          color: #8790a1;
+          font-size: 10px;
+        }
+
+        .weight-editor {
+          display: grid;
+          gap: 12px;
+          margin-top: 12px;
+          padding: 15px;
+          border: 1px solid rgba(196, 181, 253, 0.55);
+          border-radius: 15px;
+          background: linear-gradient(135deg, rgba(250, 245, 255, 0.9), rgba(255, 255, 255, 0.65));
+        }
+
+        .weight-config-grid {
+          margin-top: 18px;
+        }
+
+        .weight-editor-note {
+          color: #7b718f;
+          font-size: 10.5px;
+          line-height: 1.5;
+        }
+
+        .weight-editor-actions {
+          display: flex;
+          justify-content: flex-end;
+          flex-wrap: wrap;
+          gap: 8px;
         }
 
         .fee-warning {

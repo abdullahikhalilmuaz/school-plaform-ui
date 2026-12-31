@@ -1,3 +1,4 @@
+
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
@@ -15,7 +16,7 @@ const field: React.CSSProperties = {
 };
 
 type BulkQuestion = {
-  type: "mcq" | "true_false" | "multiple_select" | "theory";
+  type: "mcq" | "true_false" | "multiple_select";
   prompt: string;
   options: { id: string; text: string }[];
   correctOptionIds: string[];
@@ -73,22 +74,16 @@ export default function ExamQuestionsPage() {
     setMessage("");
 
     try {
-      const options =
-        q.type === "theory"
-          ? []
-          : q.options
-              .filter((x: string) => x.trim())
-              .map((text: string, i: number) => ({
-                id: String(i + 1),
-                text,
-              }));
+      const options = q.options
+        .filter((x: string) => x.trim())
+        .map((text: string, i: number) => ({
+          id: String(i + 1),
+          text,
+        }));
 
-      const correctOptionIds =
-        q.type === "theory"
-          ? []
-          : q.correct
-              .split(",")
-              .map((x: string) => String(Number(x.trim()) + 1));
+      const correctOptionIds = q.correct
+        .split(",")
+        .map((x: string) => String(Number(x.trim()) + 1));
 
       await api.post(`/examinations/${id}/questions`, {
         type: q.type,
@@ -138,7 +133,7 @@ export default function ExamQuestionsPage() {
         throw new Error("Maximum upload size is 500 questions.");
       }
 
-      const allowedTypes = ["mcq", "true_false", "multiple_select", "theory"];
+      const allowedTypes = ["mcq", "true_false", "multiple_select"];
 
       questions.forEach((item: any, index: number) => {
         const number = index + 1;
@@ -455,14 +450,9 @@ export default function ExamQuestionsPage() {
                   </div>
 
                   <div>
-                    <strong>
-                      {
-                        bulkQuestions.filter((item) => item.type === "theory")
-                          .length
-                      }
-                    </strong>
+                    <strong>Objective only</strong>
                     <p style={{ margin: 0, color: "#64748b" }}>
-                      Theory questions
+                      CBT question types
                     </p>
                   </div>
                 </div>
@@ -566,7 +556,6 @@ export default function ExamQuestionsPage() {
               <option value="mcq">Multiple choice</option>
               <option value="true_false">True / False</option>
               <option value="multiple_select">Multiple select</option>
-              <option value="theory">Theory</option>
             </select>
 
             <textarea
@@ -643,7 +632,11 @@ export default function ExamQuestionsPage() {
         </>
       )}
 
-      <h2 style={{ marginTop: 28 }}>Question bank</h2>
+      <h2 style={{ marginTop: 28 }}>CBT objective question bank</h2>
+      <p style={{ color: "#64748b", lineHeight: 1.6 }}>Only multiple-choice, true/false and multiple-select questions belong here. The written examination is conducted separately on paper and marked by teachers from the Written Assessment Marking page.</p>
+      {exam.questions?.some((item: any) => item.type === "theory") && (
+        <p style={{ color: "#92400e", background: "#fffbeb", padding: 12, borderRadius: 8, lineHeight: 1.5 }}>Legacy CBT written-response questions are retained for historical attempts. New examinations use objective-only CBT questions; the paper-based written assessment is marked separately.</p>
+      )}
 
       {(exam.questions || []).map((item: any, i: number) => (
         <article
