@@ -22,6 +22,7 @@ import styles from "./finance.module.css";
 
 import FeeStructureModal from "./components/FeeStructureModal";
 import GenerateInvoiceModal from "./components/GenerateInvoiceModal";
+import FeeTemplateManager from "./components/FeeTemplateManager";
 import InvoiceDetailModal from "./components/InvoiceDetailModal";
 
 interface School {
@@ -56,6 +57,7 @@ interface FeeStructureRef {
   items: Array<{ title: string; amount: number; required: boolean }>;
   allowInstallments?: boolean;
   isActive?: boolean;
+  studentEligibility?: "all" | "newly_admitted" | "continuing_students";
 }
 
 const ADMIN = ["super_admin", "school_admin"];
@@ -110,8 +112,24 @@ export default function FinancePage() {
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
+  const [invoiceSessionFilter, setInvoiceSessionFilter] = useState("all");
+  const [invoiceTermFilter, setInvoiceTermFilter] = useState("all");
+  const [invoiceClassFilter, setInvoiceClassFilter] = useState("all");
+  const [invoicePage, setInvoicePage] = useState(1);
+  const [invoicePages, setInvoicePages] = useState(1);
+  const [invoiceTotal, setInvoiceTotal] = useState(0);
+  const [invoiceLoading, setInvoiceLoading] = useState(false);
+  const [invoiceRefreshKey, setInvoiceRefreshKey] = useState(0);
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [invoiceSummary, setInvoiceSummary] = useState({
+    invoiceCount: 0,
+    billed: 0,
+    paid: 0,
+    outstanding: 0,
+  });  const [feeSessionFilter, setFeeSessionFilter] = useState("all");
 
   const [showFeeForm, setShowFeeForm] = useState(false);
+  const [showTemplateManager, setShowTemplateManager] = useState(false);
   const [showInvoiceForm, setShowInvoiceForm] = useState(false);
   const [editingFee, setEditingFee] = useState<FeeStructureRef | null>(null);
 
@@ -134,11 +152,7 @@ export default function FinancePage() {
     setError("");
 
     try {
-      const [invoiceRes, feeRes, classRes, studentRes] = await Promise.all([
-        api.get("/finance/invoices", {
-          ...config(),
-          params: { limit: 100 },
-        }),
+      const [feeRes, classRes, studentRes] = await Promise.all([
         api.get("/management/fee-structures", config()),
         api.get("/management/classes", config()),
         api.get("/management/students", {
@@ -146,15 +160,6 @@ export default function FinancePage() {
           params: { limit: 100 },
         }),
       ]);
-
-      const invoiceData = invoiceRes.data?.data;
-      setInvoices(
-        Array.isArray(invoiceData)
-          ? invoiceData
-          : Array.isArray(invoiceData?.invoices)
-            ? invoiceData.invoices
-            : [],
-      );
 
       const feeData = unwrap<any>(feeRes, []);
       setFees(
@@ -177,6 +182,7 @@ export default function FinancePage() {
     } finally {
       setRefreshing(false);
       setLoading(false);
+      setInvoiceRefreshKey((value) => value + 1);
     }
   }, [schoolId, config]);
 
@@ -219,41 +225,99 @@ export default function FinancePage() {
   useEffect(() => {
     if (schoolId) void loadData();
   }, [schoolId, loadData]);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 350);
 
-  const visibleInvoices = useMemo(() => {
-    const query = search.trim().toLowerCase();
+    return () => clearTimeout(timer);
+  }, [search]);
 
-    return invoices.filter((invoice) => {
-      const matchesStatus = status === "all" || invoice.status === status;
-      const student = studentLabel(invoice.studentId).toLowerCase();
+  useEffect(() => {
+    if (!schoolId) return;
 
-      const matchesSearch =
-        !query ||
-        String(invoice.invoiceNumber || "")
-          .toLowerCase()
-          .includes(query) ||
-        student.includes(query);
+    let cancelled = false;
 
-      return matchesStatus && matchesSearch;
-    });
-  }, [invoices, search, status]);
+    const fetchInvoices = async () => {
+      setInvoiceLoading(true);
 
-  const totals = useMemo(
+      try {
+        const response = await api.get("/finance/invoices", {
+          ...config(),
+          params: {
+            page: invoicePage,
+            limit: 20,
+            search: debouncedSearch || undefined,
+            status: status === "all" ? undefined : status,
+            academicSession: invoiceSessionFilter === "all" ? undefined : invoiceSessionFilter,
+            term: invoiceTermFilter === "all" ? undefined : invoiceTermFilter,
+            classId: invoiceClassFilter === "all" ? undefined : invoiceClassFilter,
+          },
+        });
+
+        if (cancelled) return;
+
+        setInvoices(
+          Array.isArray(response.data?.data) ? response.data.data : [],
+        );
+
+        const pagination = response.data?.pagination;
+        setInvoiceTotal(Number(pagination?.total) || 0);
+        setInvoicePages(Math.max(1, Number(pagination?.pages) || 1));
+
+        const summary = response.data?.summary;
+        setInvoiceSummary({
+          invoiceCount: Number(summary?.invoiceCount) || 0,
+          billed: Number(summary?.billed) || 0,
+          paid: Number(summary?.paid) || 0,
+          outstanding: Number(summary?.outstanding) || 0,
+        });
+      } catch (err) {
+        if (!cancelled) setError(getError(err));
+      } finally {
+        if (!cancelled) setInvoiceLoading(false);
+      }
+    };
+
+    void fetchInvoices();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    schoolId,
+    config,
+    invoicePage,
+    debouncedSearch,
+    status,
+    invoiceSessionFilter,
+    invoiceTermFilter,
+    invoiceClassFilter,
+    invoiceRefreshKey,
+  ]);
+  const visibleInvoices = invoices;
+
+  const feeSessions = useMemo(
     () =>
-      invoices.reduce(
-        (accumulator, invoice) => {
-          if (invoice.status !== "cancelled") {
-            accumulator.billed += Number(invoice.totalAmount) || 0;
-            accumulator.paid += Number(invoice.amountPaid) || 0;
-            accumulator.outstanding += Number(invoice.balance) || 0;
-          }
-
-          return accumulator;
-        },
-        { billed: 0, paid: 0, outstanding: 0 },
-      ),
-    [invoices],
+      Array.from(
+        new Set(
+          fees
+            .map((fee) => String(fee.academicSession || "").trim())
+            .filter(Boolean),
+        ),
+      ).sort((a, b) => a.localeCompare(b)),
+    [fees],
   );
+
+  const visibleFees = useMemo(
+    () =>
+      feeSessionFilter === "all"
+        ? fees
+        : fees.filter((fee) => fee.academicSession === feeSessionFilter),
+    [fees, feeSessionFilter],
+  );
+
+  const totals = invoiceSummary;
 
   const openInvoice = async (invoice: any) => {
     setSelectedInvoice(invoice);
@@ -372,6 +436,13 @@ export default function FinancePage() {
             value={schoolId}
             onChange={(event) => {
               setSchoolId(event.target.value);
+              setInvoicePage(1);
+              setSearch("");
+              setStatus("all");
+              setInvoiceSessionFilter("all");
+              setInvoiceTermFilter("all");
+              setInvoiceClassFilter("all");
+              setFeeSessionFilter("all");
               setSelectedInvoice(null);
               setEditingFee(null);
               setShowFeeForm(false);
@@ -416,7 +487,7 @@ export default function FinancePage() {
               <article>
                 <span>Total billed</span>
                 <strong>{money(totals.billed)}</strong>
-                <small>{invoices.length} invoice(s)</small>
+                <small>{totals.invoiceCount.toLocaleString()} matching invoices</small>
               </article>
 
               <article>
@@ -460,7 +531,13 @@ export default function FinancePage() {
                   <div>
                     <h2>Student invoices</h2>
                     <p>
-                      {visibleInvoices.length} of {invoices.length} invoice(s)
+                      {invoiceTotal === 0
+                        ? "No invoices found"
+                        : `Showing ${(invoicePage - 1) * 20 + 1}–${Math.min(
+                            invoicePage * 20,
+                            invoiceTotal,
+                          )} of ${invoiceTotal.toLocaleString()} invoices`}
+                      {invoiceLoading ? " · Updating..." : ""}
                     </p>
                   </div>
 
@@ -477,25 +554,70 @@ export default function FinancePage() {
                   )}
                 </div>
 
-                <div className={styles.filters}>
+                <div className={`${styles.filters} ${styles.invoiceFilters}`}>
                   <div className={styles.search}>
                     <Search size={17} />
                     <input
                       value={search}
-                      onChange={(event) => setSearch(event.target.value)}
+                      onChange={(event) => { setSearch(event.target.value); setInvoicePage(1); }}
                       placeholder="Search invoice or student..."
                     />
                   </div>
 
                   <select
+                    value={invoiceSessionFilter}
+                    onChange={(event) => {
+                      setInvoiceSessionFilter(event.target.value);
+                      setInvoicePage(1);
+                    }}
+                    aria-label="Filter by academic session"
+                  >
+                    <option value="all">All sessions</option>
+                    {feeSessions.map((session) => (
+                      <option key={session} value={session}>{session}</option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={invoiceTermFilter}
+                    onChange={(event) => {
+                      setInvoiceTermFilter(event.target.value);
+                      setInvoicePage(1);
+                    }}
+                    aria-label="Filter by term"
+                  >
+                    <option value="all">All terms</option>
+                    <option value="First Term">First Term</option>
+                    <option value="Second Term">Second Term</option>
+                    <option value="Third Term">Third Term</option>
+                  </select>
+
+                  <select
+                    value={invoiceClassFilter}
+                    onChange={(event) => {
+                      setInvoiceClassFilter(event.target.value);
+                      setInvoicePage(1);
+                    }}
+                    aria-label="Filter by class"
+                  >
+                    <option value="all">All classes</option>
+                    {classes.map((classItem) => (
+                      <option key={classItem._id} value={classItem._id}>
+                        {classItem.name} — {classItem.level} {classItem.arm}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
                     value={status}
-                    onChange={(event) => setStatus(event.target.value)}
+                    onChange={(event) => { setStatus(event.target.value); setInvoicePage(1); }}
                     aria-label="Filter invoice status"
                   >
                     <option value="all">All statuses</option>
                     <option value="unpaid">Unpaid</option>
                     <option value="partially_paid">Partially paid</option>
                     <option value="paid">Paid</option>
+                    <option value="no_charge">No charge</option>
                     <option value="overdue">Overdue</option>
                     <option value="cancelled">Cancelled</option>
                   </select>
@@ -575,7 +697,45 @@ export default function FinancePage() {
                     </table>
                   </div>
                 </section>
-              </>
+
+                <div className={styles.pagination}>
+                  <span>
+                    Page {invoicePage} of {invoicePages}
+                  </span>
+
+                  <div>
+                    <button
+                      type="button"
+                      disabled={invoicePage <= 1 || invoiceLoading}
+                      onClick={() =>
+                        setInvoicePage((page) => Math.max(1, page - 1))
+                      }
+                    >
+                      Previous
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={invoicePage >= invoicePages || invoiceLoading}
+                      onClick={() =>
+                        setInvoicePage((page) =>
+                          Math.min(invoicePages, page + 1),
+                        )
+                      }
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>              </>
+            ) : showTemplateManager ? (
+              <FeeTemplateManager
+                schoolId={schoolId}
+                schoolName={selectedSchool?.name || ""}
+                schoolCode={selectedSchool?.code || ""}
+                classes={classes}
+                onClose={() => setShowTemplateManager(false)}
+                onSuccess={() => void loadData()}
+              />
             ) : (
               <>
                 <div className={styles.toolbar}>
@@ -585,20 +745,57 @@ export default function FinancePage() {
                   </div>
 
                   {isAdmin && (
-                    <button
-                      className={styles.primaryButton}
-                      onClick={openCreateFeeForm}
-                    >
-                      <Plus size={17} /> Create fee structure
-                    </button>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                      <button
+                        type="button"
+                        className={styles.secondaryButton}
+                        onClick={() => setShowTemplateManager(true)}
+                      >
+                        Manage fee template
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.primaryButton}
+                        onClick={openCreateFeeForm}
+                      >
+                        <Plus size={17} /> Create fee structure
+                      </button>
+                    </div>
                   )}
                 </div>
 
+                <div className={styles.filters}>
+                  <select
+                    value={feeSessionFilter}
+                    onChange={(event) => setFeeSessionFilter(event.target.value)}
+                    aria-label="Filter fee structures by academic session"
+                  >
+                    <option value="all">All sessions ({fees.length})</option>
+                    {feeSessions.map((session) => (
+                      <option key={session} value={session}>
+                        {session}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
                 <div className={styles.feeGrid}>
-                  {fees.map((fee) => {
+                  {visibleFees.map((fee) => {
                     const targetCount = feeTargetCount(fee);
                     const hasTargeting =
                       Boolean(fee.feeCategory) && targetCount > 0;
+                    const requiredTotal =
+                      fee.items?.reduce(
+                        (sum, item) =>
+                          sum + (item.required !== false ? Number(item.amount) || 0 : 0),
+                        0,
+                      ) || 0;
+                    const optionalTotal =
+                      fee.items?.reduce(
+                        (sum, item) =>
+                          sum + (item.required === false ? Number(item.amount) || 0 : 0),
+                        0,
+                      ) || 0;
 
                     return (
                       <article className={styles.feeCard} key={fee._id}>
@@ -624,6 +821,11 @@ export default function FinancePage() {
                           {fee.feeCategory || fee.level} · {fee.academicSession}{" "}
                           · {fee.term}
                         </p>
+                        {fee.studentEligibility !== "all" && (
+                          <small style={{ display: "inline-block", marginTop: 5, color: "#7c3aed", fontWeight: 700 }}>
+                            {fee.studentEligibility === "newly_admitted" ? "New admissions only" : "Continuing students only"}
+                          </small>
+                        )}
 
                         <div className={styles.feeItems}>
                           {fee.items?.map((item, index) => (
@@ -638,16 +840,15 @@ export default function FinancePage() {
                         </div>
 
                         <div className={styles.feeTotal}>
-                          <span>Total fee</span>
-                          <strong>
-                            {money(
-                              fee.items?.reduce(
-                                (sum, item) => sum + (Number(item.amount) || 0),
-                                0,
-                              ) || 0,
-                            )}
-                          </strong>
+                          <span>Required amount</span>
+                          <strong>{money(requiredTotal)}</strong>
                         </div>
+                        {optionalTotal > 0 && (
+                          <div className={styles.feeTotal}>
+                            <span>Optional items (not included)</span>
+                            <strong>{money(optionalTotal)}</strong>
+                          </div>
+                        )}
 
                         <small>
                           {fee.allowInstallments
@@ -682,9 +883,11 @@ export default function FinancePage() {
                     );
                   })}
 
-                  {!fees.length && (
+                  {!visibleFees.length && (
                     <div className={styles.empty}>
-                      No fee structures created yet.
+                      {fees.length
+                        ? `No fee structures found for ${feeSessionFilter}.`
+                        : "No fee structures created yet."}
                     </div>
                   )}
                 </div>

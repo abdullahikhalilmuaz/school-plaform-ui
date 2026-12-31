@@ -20,6 +20,7 @@
   align-items: center;
   gap: 11px;
   padding: 0 8px 25px;
+  flex-shrink: 0;
 }
 
 .sidebar-brand-icon {
@@ -69,6 +70,7 @@
   background: #faf7ff;
   border: 1px solid #f0e7ff;
   border-radius: 13px;
+  flex-shrink: 0;
 }
 
 .sidebar-school-label,
@@ -87,8 +89,33 @@
 
 .sidebar-navigation {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 5px;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px 3px 10px 0;
+  scrollbar-color: #d8c7ef transparent;
+  scrollbar-width: thin;
+}
+
+.sidebar-navigation::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sidebar-navigation::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-navigation::-webkit-scrollbar-thumb {
+  background: #d8c7ef;
+  border-radius: 999px;
+}
+
+.sidebar-navigation::-webkit-scrollbar-thumb:hover {
+  background: #b99adf;
 }
 
 .sidebar-section-label {
@@ -126,9 +153,11 @@
 }
 
 .sidebar-bottom {
+  flex: 0 0 auto;
   margin-top: auto;
   padding-top: 17px;
   border-top: 1px solid #f0edf4;
+  background: #fff;
 }
 
 .sidebar-user {

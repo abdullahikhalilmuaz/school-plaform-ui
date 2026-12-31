@@ -2,13 +2,11 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import {
   BookOpen,
   CalendarDays,
   Check,
   ChevronDown,
-  GitCompare,
   GraduationCap,
   Layers3,
   Loader2,
@@ -32,8 +30,9 @@ interface School {
 interface AcademicSession {
   _id: string;
   name: string;
-  startDate: string;
-  endDate: string;
+  startDate: string | null;
+  endDate: string | null;
+  datesConfirmed?: boolean;
   isCurrent: boolean;
   isActive: boolean;
 }
@@ -42,12 +41,32 @@ interface AcademicTerm {
   _id: string;
   name: string;
   academicSessionId: string | { _id: string; name: string };
-  startDate: string;
-  endDate: string;
+  startDate: string | null;
+  endDate: string | null;
+  datesConfirmed?: boolean;
   isCurrent: boolean;
   isActive: boolean;
 }
 
+interface AcademicCalendarDateRule {
+  month: number;
+  day: number;
+  yearOffset: 0 | 1;
+}
+
+interface AcademicCalendarTermRule {
+  name: string;
+  start: AcademicCalendarDateRule;
+  end: AcademicCalendarDateRule;
+}
+
+interface AcademicCalendarDefaults {
+  _id?: string;
+  sessionStart: AcademicCalendarDateRule;
+  sessionEnd: AcademicCalendarDateRule;
+  terms: AcademicCalendarTermRule[];
+  sourceNote: string;
+}
 interface Subject {
   _id: string;
   name: string;
@@ -68,6 +87,21 @@ interface SchoolClass {
         email: string;
       }
     | string;
+}
+
+interface ClassCatalogueOption {
+  _id: string;
+  name: string;
+  level: string;
+  arm: string;
+  category: "Nursery" | "Primary" | "Secondary";
+  isSelected: boolean;
+}
+
+interface ManagedSchoolClass extends SchoolClass {
+  isActive: boolean;
+  studentCount: number;
+  catalogueId?: string | { _id: string };
 }
 
 interface Teacher {
@@ -123,11 +157,19 @@ function getError(error: unknown): string {
   );
 }
 
-function formatDate(value: string) {
-  if (!value) return "—";
-  return new Date(value).toLocaleDateString();
+function formatDate(value: string | null | undefined) {
+  if (!value) return "Awaiting school confirmation";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Invalid date";
+  return date.toLocaleDateString();
 }
 
+function toDateInput(value: string | null | undefined) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toISOString().slice(0, 10);
+}
 export default function AcademicPage() {
   const router = useRouter();
 
@@ -138,8 +180,18 @@ export default function AcademicPage() {
 
   const [sessions, setSessions] = useState<AcademicSession[]>([]);
   const [terms, setTerms] = useState<AcademicTerm[]>([]);
+  const [calendarDefaults, setCalendarDefaults] = useState<AcademicCalendarDefaults | null>(null);
+  const [calendarDefaultsSaving, setCalendarDefaultsSaving] = useState(false);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [classes, setClasses] = useState<SchoolClass[]>([]);
+  const [managedClasses, setManagedClasses] = useState<ManagedSchoolClass[]>(
+    [],
+  );
+  const [classCatalogue, setClassCatalogue] = useState<ClassCatalogueOption[]>(
+    [],
+  );
+  const [catalogueCategory, setCatalogueCategory] = useState("All");
+  const [classStatusFilter, setClassStatusFilter] = useState("Active");
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [teachers, setTeachers] = useState<Teacher[]>([]);
 
@@ -160,7 +212,9 @@ export default function AcademicPage() {
     name: "",
     startDate: "",
     endDate: "",
-  });
+  });  const [editingSessionId, setEditingSessionId] = useState("");
+  const [editingTermId, setEditingTermId] = useState("");
+
 
   const [subjectForm, setSubjectForm] = useState({
     name: "",
@@ -181,9 +235,6 @@ export default function AcademicPage() {
   });
 
   const [classForm, setClassForm] = useState({
-    name: "",
-    level: "Primary",
-    arm: "A",
     capacity: "40",
   });
 
@@ -257,30 +308,46 @@ export default function AcademicPage() {
       const [
         sessionResponse,
         termResponse,
+        calendarResponse,
         subjectResponse,
         classResponse,
         assignmentResponse,
         teacherResponse,
+        managedResponse,
+        catalogueResponse,
       ] = await Promise.all([
         api.get("/academic/sessions", config),
         api.get("/academic/terms", config),
+        api.get("/academic/calendar-defaults", config),
         api.get("/academic/subjects", config),
         api.get("/management/classes", config),
         api.get("/academic/class-subjects", config),
         api.get("/staff/teachers", config),
+        api.get("/management/classes/manage", config),
+        api.get("/management/classes/catalogue", config),
       ]);
 
       const sessionData = getData<AcademicSession[]>(sessionResponse) || [];
       const termData = getData<AcademicTerm[]>(termResponse) || [];
+      const calendarData = getData<AcademicCalendarDefaults>(calendarResponse);
       const subjectData = getData<Subject[]>(subjectResponse) || [];
       const classData = getData<SchoolClass[]>(classResponse) || [];
       const assignmentData = getData<Assignment[]>(assignmentResponse) || [];
       const teacherData = getData<Teacher[]>(teacherResponse) || [];
 
+      const managedData: ManagedSchoolClass[] =
+        managedResponse.data.classes || [];
+
+      const catalogueData: ClassCatalogueOption[] =
+        catalogueResponse.data.catalogue || [];
+
       setSessions(sessionData);
       setTerms(termData);
+      setCalendarDefaults(calendarData);
       setSubjects(subjectData);
       setClasses(classData);
+      setManagedClasses(managedData);
+      setClassCatalogue(catalogueData);
       setAssignments(assignmentData);
       setTeachers(teacherData);
 
@@ -405,6 +472,285 @@ export default function AcademicPage() {
     }
   };
 
+  const submitSession = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    setNotice("");
+
+    if (Boolean(sessionForm.startDate) !== Boolean(sessionForm.endDate)) {
+      setSaving(false);
+      setError("Enter both session dates or leave both empty to use the suggested calendar.");
+      return;
+    }
+
+    if (editingSessionId && (!sessionForm.startDate || !sessionForm.endDate)) {
+      setSaving(false);
+      setError("Both session dates are required before confirmation.");
+      return;
+    }
+
+    try {
+      if (editingSessionId) {
+        const response = await api.patch(
+          `/academic/sessions/${editingSessionId}`,
+          {
+            startDate: sessionForm.startDate,
+            endDate: sessionForm.endDate,
+          },
+          schoolHeaders(),
+        );
+
+        setNotice(response.data?.message || "Session dates confirmed.");
+        setEditingSessionId("");
+      } else {
+        const payload = {
+          name: sessionForm.name.trim(),
+          ...(sessionForm.startDate
+            ? {
+                startDate: sessionForm.startDate,
+                endDate: sessionForm.endDate,
+              }
+            : {}),
+        };
+
+        const response = await api.post(
+          "/academic/sessions",
+          payload,
+          schoolHeaders(),
+        );
+
+        setNotice(
+          response.data?.message || "Academic session created with suggested dates.",
+        );
+      }
+
+      setSessionForm({ name: "", startDate: "", endDate: "" });
+      await loadAcademicData();
+    } catch (err) {
+      setError(getError(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+  const editSessionDates = (session: AcademicSession) => {
+    setEditingSessionId(session._id);
+    setSessionForm({
+      name: session.name,
+      startDate: toDateInput(session.startDate),
+      endDate: toDateInput(session.endDate),
+    });
+    setError("");
+    setNotice(`Reviewing dates for ${session.name}. Saving confirms these dates.`);
+  };
+
+  const cancelSessionEdit = () => {
+    setEditingSessionId("");
+    setSessionForm({ name: "", startDate: "", endDate: "" });
+    setError("");
+    setNotice("");
+  };
+  const isTermReady = (term: AcademicTerm) => {
+    const sessionId =
+      typeof term.academicSessionId === "string"
+        ? term.academicSessionId
+        : term.academicSessionId?._id || "";
+
+    const session = sessions.find((item) => item._id === sessionId);
+    const start = term.startDate ? new Date(term.startDate) : null;
+    const end = term.endDate ? new Date(term.endDate) : null;
+
+    return Boolean(
+      term.datesConfirmed &&
+      session?.datesConfirmed &&
+      session.startDate &&
+      session.endDate &&
+      start &&
+      end &&
+      !Number.isNaN(start.getTime()) &&
+      !Number.isNaN(end.getTime()) &&
+      start < end &&
+      start >= new Date(session.startDate) &&
+      end <= new Date(session.endDate)
+    );
+  };
+  const updateCalendarDateRule = (
+    scope: "sessionStart" | "sessionEnd" | "termStart" | "termEnd",
+    field: keyof AcademicCalendarDateRule,
+    value: number,
+    termName?: string,
+  ) => {
+    setCalendarDefaults((current) => {
+      if (!current) return current;
+
+      const updateRule = (
+        rule: AcademicCalendarDateRule,
+      ): AcademicCalendarDateRule =>
+        ({
+          ...rule,
+          [field]: value,
+        }) as AcademicCalendarDateRule;
+
+      if (scope === "sessionStart") {
+        return {
+          ...current,
+          sessionStart: updateRule(current.sessionStart),
+        };
+      }
+
+      if (scope === "sessionEnd") {
+        return {
+          ...current,
+          sessionEnd: updateRule(current.sessionEnd),
+        };
+      }
+
+      return {
+        ...current,
+        terms: current.terms.map((term) => {
+          if (term.name !== termName) return term;
+
+          return scope === "termStart"
+            ? { ...term, start: updateRule(term.start) }
+            : { ...term, end: updateRule(term.end) };
+        }),
+      };
+    });
+  };
+
+  const saveCalendarDefaults = async () => {
+    if (!calendarDefaults || !schoolId) return;
+
+    setCalendarDefaultsSaving(true);
+    setError("");
+    setNotice("");
+
+    try {
+      const response = await api.put(
+        "/academic/calendar-defaults",
+        calendarDefaults,
+        schoolHeaders(),
+      );
+
+      setCalendarDefaults(getData<AcademicCalendarDefaults>(response));
+      setNotice(
+        response.data?.message ||
+          "Academic calendar defaults saved successfully.",
+      );
+    } catch (err) {
+      setError(getError(err));
+    } finally {
+      setCalendarDefaultsSaving(false);
+    }
+  };
+  const renderCalendarRule = (
+    label: string,
+    scope: "sessionStart" | "sessionEnd" | "termStart" | "termEnd",
+    rule: AcademicCalendarDateRule,
+    termName?: string,
+  ) => (
+    <div className={styles.form}>
+      <strong>{label}</strong>
+      <div className={styles.formRow}>
+        <label>
+          Month
+          <input
+            type="number"
+            min="1"
+            max="12"
+            value={rule.month}
+            onChange={(e) =>
+              updateCalendarDateRule(scope, "month", Number(e.target.value), termName)
+            }
+          />
+        </label>
+        <label>
+          Day
+          <input
+            type="number"
+            min="1"
+            max="31"
+            value={rule.day}
+            onChange={(e) =>
+              updateCalendarDateRule(scope, "day", Number(e.target.value), termName)
+            }
+          />
+        </label>
+        <label>
+          Calendar year
+          <select
+            value={rule.yearOffset}
+            onChange={(e) =>
+              updateCalendarDateRule(
+                scope,
+                "yearOffset",
+                Number(e.target.value),
+                termName,
+              )
+            }
+          >
+            <option value={0}>Session start year</option>
+            <option value={1}>Following year</option>
+          </select>
+        </label>
+      </div>
+    </div>
+  );
+  const submitTerm = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    setNotice("");
+
+    try {
+      if (editingTermId) {
+        const response = await api.patch(
+          `/academic/terms/${editingTermId}`,
+          { startDate: termForm.startDate, endDate: termForm.endDate },
+          schoolHeaders(),
+        );
+        setNotice(response.data.message || "Academic term dates updated.");
+        setEditingTermId("");
+      } else {
+        const response = await api.post("/academic/terms", termForm, schoolHeaders());
+        setNotice(response.data.message || "Academic term created.");
+      }
+      await loadAcademicData();
+    } catch (err) {
+      setError(getError(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const editTermDates = (term: AcademicTerm) => {
+    const sessionId =
+      typeof term.academicSessionId === "string"
+        ? term.academicSessionId
+        : term.academicSessionId?._id || "";
+    setEditingTermId(term._id);
+    setTermForm({
+      academicSessionId: sessionId,
+      name: term.name,
+      startDate: toDateInput(term.startDate),
+      endDate: toDateInput(term.endDate),
+    });
+    setError("");
+    setNotice(`Editing ${term.name} dates.`);
+  };
+
+  const cancelTermEdit = () => {
+    setEditingTermId("");
+    setTermForm({
+      academicSessionId: sessions.find((item) => item.isCurrent)?._id || sessions[0]?._id || "",
+      name: "",
+      startDate: "",
+      endDate: "",
+    });
+    setError("");
+    setNotice("");
+  };
+
   const setCurrent = async (endpoint: string, label: string) => {
     setSaving(true);
     setError("");
@@ -454,33 +800,56 @@ export default function AcademicPage() {
     }
   };
 
-  const createClass = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const addCatalogueClass = async (catalogueId: string) => {
+    if (!catalogueId) return;
 
     setSaving(true);
     setError("");
     setNotice("");
 
     try {
-      await api.post(
-        "/management/classes",
+      const response = await api.post(
+        "/management/classes/from-catalogue",
         {
-          name: classForm.name.trim(),
-          level: classForm.level,
-          arm: classForm.arm.trim(),
+          catalogueId,
           capacity: Number(classForm.capacity) || 40,
         },
         schoolHeaders(),
       );
 
-      setClassForm({
-        name: "",
-        level: "Primary",
-        arm: "A",
-        capacity: "40",
-      });
+      setNotice(response.data.message || "Class added successfully.");
 
-      setNotice("Class created successfully.");
+      await loadAcademicData();
+    } catch (err) {
+      setError(getError(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const changeClassStatus = async (item: ManagedSchoolClass) => {
+    const nextStatus = !item.isActive;
+
+    const confirmed = window.confirm(
+      nextStatus
+        ? `Reactivate ${item.name}?`
+        : `Deactivate ${item.name}? Existing student and historical records will be preserved.`,
+    );
+
+    if (!confirmed) return;
+
+    setSaving(true);
+    setError("");
+    setNotice("");
+
+    try {
+      const response = await api.patch(
+        `/management/classes/${item._id}/status`,
+        { isActive: nextStatus },
+        schoolHeaders(),
+      );
+
+      setNotice(response.data.message || "Class status updated.");
       await loadAcademicData();
     } catch (err) {
       setError(getError(err));
@@ -507,7 +876,11 @@ export default function AcademicPage() {
   const teacherName = (id?: Assignment["teacherId"]) =>
     typeof id === "object" && id ? id.name : "Not assigned";
 
-  const filteredClasses = classes.filter((item) => {
+  const filteredCatalogue = classCatalogue.filter((item) => {
+    return catalogueCategory === "All" || item.category === catalogueCategory;
+  });
+
+  const filteredClasses = managedClasses.filter((item) => {
     const search = classSearch.trim().toLowerCase();
 
     const matchesSearch =
@@ -519,12 +892,24 @@ export default function AcademicPage() {
     const matchesLevel =
       classLevelFilter === "All" || item.level === classLevelFilter;
 
-    return matchesSearch && matchesLevel;
+    const matchesStatus =
+      classStatusFilter === "All" ||
+      (classStatusFilter === "Active"
+        ? item.isActive !== false
+        : item.isActive === false);
+
+    return matchesSearch && matchesLevel && matchesStatus;
   });
 
   const classLevels = Array.from(
-    new Set(classes.map((item) => item.level)),
+    new Set(managedClasses.map((item) => item.level)),
   ).sort();
+
+  const activeClassCount = managedClasses.filter(
+    (item) => item.isActive !== false,
+  ).length;
+
+  const inactiveClassCount = managedClasses.length - activeClassCount;
 
   if (initialLoading) {
     return (
@@ -639,15 +1024,6 @@ export default function AcademicPage() {
             </div>
 
             <div className="heading-buttons">
-              <Link
-                href="/dashboard/academic/class-reconciliation"
-                className={styles.refreshButton}
-                style={{ textDecoration: "none" }}
-              >
-                <GitCompare size={16} />
-                Class Reconciliation
-              </Link>
-
               <button
                 className={styles.refreshButton}
                 onClick={loadAcademicData}
@@ -688,43 +1064,26 @@ export default function AcademicPage() {
 
         {section === "classes" && (
           <div className={styles.classesLayout}>
+            {/* REUSABLE CLASS CATALOGUE */}
             <section className={styles.panel}>
               <div className={styles.panelHeading}>
                 <div>
-                  <h2>Create a class</h2>
-                  <p>Add a class to the selected school&apos;s directory.</p>
+                  <h2>Class catalogue</h2>
+                  <p>Select the classes this school actually offers.</p>
                 </div>
-                <Plus size={21} />
+                <GraduationCap size={21} />
               </div>
 
-              <form className={styles.form} onSubmit={createClass}>
+              <div className={styles.form}>
                 <label>
-                  Class name
-                  <input
-                    required
-                    placeholder="e.g. Primary 1"
-                    value={classForm.name}
-                    onChange={(event) =>
-                      setClassForm({
-                        ...classForm,
-                        name: event.target.value,
-                      })
-                    }
-                  />
-                </label>
-
-                <label>
-                  Education level
+                  Education category
                   <select
-                    required
-                    value={classForm.level}
+                    value={catalogueCategory}
                     onChange={(event) =>
-                      setClassForm({
-                        ...classForm,
-                        level: event.target.value,
-                      })
+                      setCatalogueCategory(event.target.value)
                     }
                   >
+                    <option value="All">All categories</option>
                     <option value="Nursery">Nursery</option>
                     <option value="Primary">Primary</option>
                     <option value="Secondary">Secondary</option>
@@ -732,70 +1091,97 @@ export default function AcademicPage() {
                 </label>
 
                 <label>
-                  Arm
-                  <input
-                    required
-                    placeholder="e.g. A"
-                    value={classForm.arm}
-                    onChange={(event) =>
-                      setClassForm({
-                        ...classForm,
-                        arm: event.target.value,
-                      })
-                    }
-                  />
-                </label>
-
-                <label>
-                  Student capacity
+                  Default student capacity
                   <input
                     type="number"
                     min="1"
                     max="500"
-                    required
                     value={classForm.capacity}
                     onChange={(event) =>
                       setClassForm({
-                        ...classForm,
                         capacity: event.target.value,
                       })
                     }
                   />
                 </label>
+              </div>
 
-                <button className={styles.primaryButton} disabled={saving}>
-                  <Plus size={17} />
-                  {saving ? "Creating class..." : "Create class"}
-                </button>
-              </form>
+              <div className={styles.catalogueList}>
+                {filteredCatalogue.map((item) => (
+                  <article key={item._id} className={styles.catalogueItem}>
+                    <div className={styles.catalogueItemInfo}>
+                      <strong>{item.name}</strong>
+                      <span>
+                        {item.category} · {item.level}
+                      </span>
+                    </div>
+
+                    {item.isSelected ? (
+                      <span className={styles.catalogueSelected}>
+                        <Check size={14} />
+                        Added
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className={styles.smallButton}
+                        disabled={saving}
+                        onClick={() => addCatalogueClass(item._id)}
+                      >
+                        <Plus size={14} />
+                        Add
+                      </button>
+                    )}
+                  </article>
+                ))}
+
+                {filteredCatalogue.length === 0 && (
+                  <p className={styles.empty}>
+                    No catalogue options available.
+                  </p>
+                )}
+              </div>
 
               <div className={styles.classSetupNote}>
-                <strong>School&apos;s official class register</strong>
+                <strong>School-specific class selection</strong>
                 <p>
-                  Use Class Reconciliation to load the official 28 Daura
-                  classes. This form is for adding individual classes when
-                  needed.
+                  Adding a catalogue option creates a class record belonging to
+                  this school. Other schools maintain their own class
+                  selections.
                 </p>
-                <Link
-                  href="/dashboard/academic/class-reconciliation"
-                  className={styles.reconcileLink}
-                >
-                  <GitCompare size={16} />
-                  Open class reconciliation
-                </Link>
               </div>
             </section>
 
+            {/* SCHOOL CLASS DIRECTORY */}
             <section className={styles.panel}>
               <div className={styles.panelHeading}>
                 <div>
-                  <h2>Class directory</h2>
+                  <h2>School class directory</h2>
                   <p>
-                    {filteredClasses.length} of {classes.length} classes
-                    displayed.
+                    {activeClassCount} active · {inactiveClassCount} inactive
                   </p>
                 </div>
-                <span className={styles.count}>{classes.length}</span>
+                <span className={styles.count}>{managedClasses.length}</span>
+              </div>
+
+              <div className={styles.classStats}>
+                <div>
+                  <strong>{activeClassCount}</strong>
+                  <span>Active classes</span>
+                </div>
+                <div>
+                  <strong>{inactiveClassCount}</strong>
+                  <span>Inactive classes</span>
+                </div>
+                <div>
+                  <strong>
+                    {managedClasses.reduce(
+                      (total, item) => total + (item.studentCount || 0),
+                      0,
+                    )}
+                  </strong>
+                  <span>Students assigned</span>
+                </div>
               </div>
 
               <div className={styles.classFilters}>
@@ -812,7 +1198,7 @@ export default function AcademicPage() {
                 <select
                   value={classLevelFilter}
                   onChange={(event) => setClassLevelFilter(event.target.value)}
-                  aria-label="Filter classes by level"
+                  aria-label="Filter by education level"
                 >
                   <option value="All">All levels</option>
                   {classLevels.map((level) => (
@@ -821,26 +1207,46 @@ export default function AcademicPage() {
                     </option>
                   ))}
                 </select>
+
+                <select
+                  value={classStatusFilter}
+                  onChange={(event) => setClassStatusFilter(event.target.value)}
+                  aria-label="Filter by class status"
+                >
+                  <option value="Active">Active classes</option>
+                  <option value="Inactive">Inactive classes</option>
+                  <option value="All">All classes</option>
+                </select>
               </div>
+
+              <p className={styles.directoryResult}>
+                Showing {filteredClasses.length} of {managedClasses.length}{" "}
+                classes
+              </p>
 
               {filteredClasses.length === 0 ? (
                 <div className={styles.classEmpty}>
                   <Users size={30} />
                   <strong>
-                    {classes.length === 0
+                    {managedClasses.length === 0
                       ? "No classes registered"
                       : "No matching classes"}
                   </strong>
                   <p>
-                    {classes.length === 0
-                      ? "Create a class or use class reconciliation to load the official class register."
-                      : "Try another search term or select a different level."}
+                    {managedClasses.length === 0
+                      ? "Choose classes from the catalogue to set up this school."
+                      : "Try changing your search or filters."}
                   </p>
                 </div>
               ) : (
                 <div className={styles.classDirectory}>
                   {filteredClasses.map((item) => (
-                    <article className={styles.classCard} key={item._id}>
+                    <article
+                      className={`${styles.classCard} ${
+                        item.isActive === false ? styles.inactiveClassCard : ""
+                      }`}
+                      key={item._id}
+                    >
                       <div className={styles.classCardIcon}>
                         <GraduationCap size={19} />
                       </div>
@@ -848,6 +1254,9 @@ export default function AcademicPage() {
                       <div className={styles.classCardInfo}>
                         <strong>{item.name}</strong>
                         <span>{item.level}</span>
+
+                        <small>{item.studentCount || 0} students</small>
+
                         <small>
                           Class teacher:{" "}
                           {typeof item.classTeacher === "object" &&
@@ -857,7 +1266,26 @@ export default function AcademicPage() {
                         </small>
                       </div>
 
-                      <span className={styles.classArm}>{item.arm}</span>
+                      <div className={styles.classCardActions}>
+                        <span
+                          className={
+                            item.isActive === false
+                              ? styles.inactiveBadge
+                              : styles.activeBadge
+                          }
+                        >
+                          {item.isActive === false ? "Inactive" : "Active"}
+                        </span>
+
+                        <button
+                          type="button"
+                          className={styles.smallButton}
+                          disabled={saving}
+                          onClick={() => changeClassStatus(item)}
+                        >
+                          {item.isActive === false ? "Restore" : "Deactivate"}
+                        </button>
+                      </div>
                     </article>
                   ))}
                 </div>
@@ -871,27 +1299,21 @@ export default function AcademicPage() {
             <section className={styles.panel}>
               <div className={styles.panelHeading}>
                 <div>
-                  <h2>Create academic session</h2>
-                  <p>Add a new school year.</p>
+                  <h2>{editingSessionId ? "Confirm academic session dates" : "Create academic session"}</h2>
+                  <p>{editingSessionId ? "Enter the approved dates supplied by the school. Saving confirms the session dates." : "Creates the session and its three standard terms. Suggested dates remain unconfirmed until reviewed. Fee structures are not generated automatically."}</p>
                 </div>
                 <CalendarDays size={21} />
               </div>
 
               <form
-                onSubmit={(event) =>
-                  submit(
-                    event,
-                    "/academic/sessions",
-                    sessionForm,
-                    "Academic session created.",
-                  )
-                }
+                onSubmit={submitSession}
                 className={styles.form}
               >
                 <label>
                   Session name
                   <input
                     required
+                    disabled={Boolean(editingSessionId)}
                     placeholder="e.g. 2026/2027"
                     value={sessionForm.name}
                     onChange={(e) =>
@@ -903,7 +1325,7 @@ export default function AcademicPage() {
                   <label>
                     Start date
                     <input
-                      required
+                      required={Boolean(editingSessionId)}
                       type="date"
                       value={sessionForm.startDate}
                       onChange={(e) =>
@@ -917,7 +1339,7 @@ export default function AcademicPage() {
                   <label>
                     End date
                     <input
-                      required
+                      required={Boolean(editingSessionId)}
                       type="date"
                       value={sessionForm.endDate}
                       onChange={(e) =>
@@ -929,9 +1351,26 @@ export default function AcademicPage() {
                     />
                   </label>
                 </div>
-                <button className={styles.primaryButton} disabled={saving}>
-                  <Plus size={17} /> {saving ? "Saving..." : "Create session"}
-                </button>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                  <button className={styles.primaryButton} disabled={saving}>
+                    <Plus size={17} />
+                    {saving
+                      ? "Saving..."
+                      : editingSessionId
+                        ? "Save and confirm dates"
+                        : "Create session"}
+                  </button>
+                  {editingSessionId && (
+                    <button
+                      type="button"
+                      className={styles.smallButton}
+                      disabled={saving}
+                      onClick={cancelSessionEdit}
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
               </form>
             </section>
 
@@ -956,8 +1395,17 @@ export default function AcademicPage() {
                         {formatDate(session.startDate)} –{" "}
                         {formatDate(session.endDate)}
                       </span>
+                      <span>{session.datesConfirmed ? "Dates confirmed" : "Awaiting confirmation"}</span>
                     </div>
                     <div className={styles.recordActions}>
+                      <button
+                        type="button"
+                        className={styles.smallButton}
+                        disabled={saving}
+                        onClick={() => editSessionDates(session)}
+                      >
+                        Edit dates
+                      </button>
                       {session.isCurrent ? (
                         <span className={styles.currentBadge}>
                           Current session
@@ -965,7 +1413,7 @@ export default function AcademicPage() {
                       ) : (
                         <button
                           className={styles.smallButton}
-                          disabled={saving}
+                          disabled={saving || !session.datesConfirmed}
                           onClick={() =>
                             setCurrent(
                               `/academic/sessions/${session._id}/current`,
@@ -981,6 +1429,85 @@ export default function AcademicPage() {
                 ))}
               </div>
             </section>
+            {calendarDefaults && (
+              <section
+                className={styles.panel}
+                style={{ gridColumn: "1 / -1" }}
+              >
+                <div className={styles.panelHeading}>
+                  <div>
+                    <h2>Academic calendar defaults</h2>
+                    <p>
+                      Suggested recurring dates for future sessions only.
+                      Review and edit these using the school's approved calendar.
+                      Saving defaults does not change existing sessions or invoices.
+                    </p>
+                  </div>
+                  <CalendarDays size={21} />
+                </div>
+
+                <div className={styles.formRow}>
+                  {renderCalendarRule(
+                    "Session starts",
+                    "sessionStart",
+                    calendarDefaults.sessionStart,
+                  )}
+                  {renderCalendarRule(
+                    "Session ends",
+                    "sessionEnd",
+                    calendarDefaults.sessionEnd,
+                  )}
+                </div>
+
+                <div className={styles.formRow}>
+                  {calendarDefaults.terms.map((term) => (
+                    <div key={term.name} className={styles.panel}>
+                      <h3>{term.name}</h3>
+                      {renderCalendarRule(
+                        "Term starts",
+                        "termStart",
+                        term.start,
+                        term.name,
+                      )}
+                      {renderCalendarRule(
+                        "Term ends",
+                        "termEnd",
+                        term.end,
+                        term.name,
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                <label className={styles.form}>
+                  Calendar source / notes
+                  <textarea
+                    rows={3}
+                    maxLength={500}
+                    value={calendarDefaults.sourceNote}
+                    onChange={(e) =>
+                      setCalendarDefaults((current) =>
+                        current
+                          ? { ...current, sourceNote: e.target.value }
+                          : current,
+                      )
+                    }
+                    placeholder="Record the source or approval status of these suggested dates."
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  className={styles.primaryButton}
+                  disabled={calendarDefaultsSaving || !schoolId}
+                  onClick={saveCalendarDefaults}
+                >
+                  {calendarDefaultsSaving
+                    ? "Saving defaults..."
+                    : "Save calendar defaults"}
+                </button>
+              </section>
+            )}
           </div>
         )}
 
@@ -989,27 +1516,18 @@ export default function AcademicPage() {
             <section className={styles.panel}>
               <div className={styles.panelHeading}>
                 <div>
-                  <h2>Create academic term</h2>
-                  <p>Organize terms within an academic session.</p>
+                  <h2>{editingTermId ? "Edit academic term dates" : "Create academic term"}</h2>
+                  <p>{editingTermId ? "Enter the approved term dates. Saving confirms this term." : "Review the suggested dates and edit each term using the dates supplied by the school. Fee generation requires all three standard terms to be confirmed."}</p>
                 </div>
                 <Layers3 size={21} />
               </div>
 
-              <form
-                onSubmit={(event) =>
-                  submit(
-                    event,
-                    "/academic/terms",
-                    termForm,
-                    "Academic term created.",
-                  )
-                }
-                className={styles.form}
-              >
+              <form onSubmit={submitTerm} className={styles.form}>
                 <label>
                   Academic session
                   <select
                     required
+                    disabled={Boolean(editingTermId)}
                     value={termForm.academicSessionId}
                     onChange={(e) =>
                       setTermForm({
@@ -1030,6 +1548,7 @@ export default function AcademicPage() {
                   Term name
                   <select
                     required
+                    disabled={Boolean(editingTermId)}
                     value={termForm.name}
                     onChange={(e) =>
                       setTermForm({ ...termForm, name: e.target.value })
@@ -1065,12 +1584,24 @@ export default function AcademicPage() {
                     />
                   </label>
                 </div>
-                <button
-                  className={styles.primaryButton}
-                  disabled={saving || sessions.length === 0}
-                >
-                  <Plus size={17} /> {saving ? "Saving..." : "Create term"}
-                </button>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                  <button
+                    className={styles.primaryButton}
+                    disabled={saving || sessions.length === 0}
+                  >
+                    <Plus size={17} /> {saving ? "Saving..." : editingTermId ? "Save term dates" : "Create term"}
+                  </button>
+                  {editingTermId && (
+                    <button
+                      type="button"
+                      className={styles.smallButton}
+                      disabled={saving}
+                      onClick={cancelTermEdit}
+                    >
+                      Cancel edit
+                    </button>
+                  )}
+                </div>
               </form>
             </section>
 
@@ -1093,26 +1624,38 @@ export default function AcademicPage() {
                       <strong>{term.name}</strong>
                       <span>{sessionName(term.academicSessionId)}</span>
                       <span>
-                        {formatDate(term.startDate)} –{" "}
+                        {formatDate(term.startDate)} â€“{" "}
                         {formatDate(term.endDate)}
                       </span>
+                      <span>{term.datesConfirmed ? "Dates confirmed" : "Suggested dates — awaiting confirmation"}</span>
                     </div>
-                    {term.isCurrent ? (
-                      <span className={styles.currentBadge}>Current term</span>
-                    ) : (
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
                       <button
+                        type="button"
                         className={styles.smallButton}
                         disabled={saving}
-                        onClick={() =>
-                          setCurrent(
-                            `/academic/terms/${term._id}/current`,
-                            "Term",
-                          )
-                        }
+                        onClick={() => editTermDates(term)}
                       >
-                        Set current
+                        Edit dates
                       </button>
-                    )}
+                      {term.isCurrent ? (
+                        <span className={styles.currentBadge}>Current term</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className={styles.smallButton}
+                          disabled={saving || !isTermReady(term)}
+                          onClick={() =>
+                            setCurrent(
+                              `/academic/terms/${term._id}/current`,
+                              "Term",
+                            )
+                          }
+                        >
+                          Set current
+                        </button>
+                      )}
+                    </div>
                   </article>
                 ))}
               </div>

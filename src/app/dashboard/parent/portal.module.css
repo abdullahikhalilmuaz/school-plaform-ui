@@ -587,3 +587,8 @@
     display: none !important;
   }
 }
+
+.no_charge {
+  background: #f1f2f5;
+  color: #475467;
+}

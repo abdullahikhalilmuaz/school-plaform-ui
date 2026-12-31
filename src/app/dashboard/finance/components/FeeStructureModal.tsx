@@ -1,11 +1,11 @@
 "use client";
+import { isCoreSchoolFeeTitle } from "@/lib/feeItems";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Plus, X, Loader2 } from "lucide-react";
 import api from "@/lib/api";
 import styles from "../finance.module.css";
 import {
-  extractClassId,
   getFeeCategory,
   normalizeFeeCategory,
 } from "@/lib/feeTargeting";
@@ -134,9 +134,6 @@ export default function FeeStructureModal({
           normalizeFeeCategory(existingCategory),
       ) || existingCategory;
 
-    const savedIds = Array.isArray(editingFee.targetClassIds)
-      ? editingFee.targetClassIds.map(extractClassId).filter(Boolean)
-      : [];
 
     const matchingCategoryClasses = canonicalCategory
       ? availableClasses.filter(
@@ -146,17 +143,10 @@ export default function FeeStructureModal({
         )
       : [];
 
-    // For a legacy record that has a category but lacks target IDs, preselect
-    // the classes that unambiguously belong to that category. A record with
-    // neither field requires the administrator to choose a category.
-    const nextTargetIds =
-      savedIds.length > 0
-        ? savedIds.filter((id) =>
-            matchingCategoryClasses.some(
-              (classItem) => String(classItem._id) === id,
-            ),
-          )
-        : matchingCategoryClasses.map((classItem) => String(classItem._id));
+    // A fee category automatically includes every matching active class.
+    const nextTargetIds = matchingCategoryClasses.map((classItem) =>
+      String(classItem._id),
+    );
 
     setForm({
       name: editingFee.name || "",
@@ -169,7 +159,7 @@ export default function FeeStructureModal({
           ? editingFee.items.map((item) => ({
               title: item.title || "",
               amount: String((Number(item.amount) || 0) / 100),
-              required: item.required !== false,
+              required: isCoreSchoolFeeTitle(item.title) || item.required !== false,
             }))
           : [{ title: "Tuition Fee", amount: "", required: true }],
     });
@@ -187,17 +177,8 @@ export default function FeeStructureModal({
       )
       .map((classItem) => String(classItem._id));
 
-    // Selecting a category initially targets all active classes in that
-    // category. Administrators can uncheck any class they do not want.
+    // Selecting a category automatically targets every matching active class.
     setTargetClassIds(matching);
-  };
-
-  const toggleTargetClass = (classId: string, checked: boolean) => {
-    setTargetClassIds((current) =>
-      checked
-        ? Array.from(new Set([...current, classId]))
-        : current.filter((id) => id !== classId),
-    );
   };
 
   const canSave = Boolean(
@@ -262,7 +243,7 @@ export default function FeeStructureModal({
         return {
           title: item.title.trim(),
           amount,
-          required: item.required,
+          required: isCoreSchoolFeeTitle(item.title) || item.required,
         };
       });
 
@@ -371,60 +352,20 @@ export default function FeeStructureModal({
           {form.selectedCategory && (
             <div>
               <div className={styles.sectionLabel}>
-                Target classes ({selectedTargets.length} selected)
+                Automatically assigned classes ({selectedTargets.length})
               </div>
               {classesForCategory.length === 0 ? (
                 <div className={styles.alertError}>
-                  No active classes match this fee category in the selected
-                  school.
+                  No active classes match this fee category in the selected school.
                 </div>
               ) : (
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
-                    gap: 8,
-                  }}
-                >
-                  {classesForCategory.map((classItem) => (
-                    <label
-                      key={classItem._id}
-                      className={styles.checkLabel}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 8,
-                        padding: "9px 11px",
-                        border: "1px solid var(--border, #e5e7eb)",
-                        borderRadius: 10,
-                      }}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={targetClassIds.includes(
-                          String(classItem._id),
-                        )}
-                        onChange={(event) =>
-                          toggleTargetClass(
-                            String(classItem._id),
-                            event.target.checked,
-                          )
-                        }
-                      />
-                      {classItem.name}
-                    </label>
-                  ))}
-                </div>
-              )}
-              {selectedTargets.length === 0 && (
-                <small>
-                  Select at least one class. The structure cannot be saved
-                  without target classes.
-                </small>
+                <p style={{ margin: 0, color: "var(--muted, #64748b)", fontSize: 13, lineHeight: 1.6 }}>
+                  This fee structure will automatically apply to every active class in this category: {" "}
+                  {classesForCategory.map((classItem) => classItem.name).join(", ")}.
+                </p>
               )}
             </div>
           )}
-
           <div className={styles.formRow}>
             <label>
               Academic session
@@ -463,6 +404,7 @@ export default function FeeStructureModal({
                   required
                   maxLength={120}
                   value={item.title}
+                  readOnly={isCoreSchoolFeeTitle(item.title)}
                   onChange={(event) =>
                     setForm((current) => ({
                       ...current,
@@ -498,7 +440,8 @@ export default function FeeStructureModal({
               <label className={styles.checkLabel}>
                 <input
                   type="checkbox"
-                  checked={item.required}
+                  checked={isCoreSchoolFeeTitle(item.title) || item.required}
+                  disabled={isCoreSchoolFeeTitle(item.title)}
                   onChange={(event) =>
                     setForm((current) => ({
                       ...current,
@@ -512,7 +455,7 @@ export default function FeeStructureModal({
                 />{" "}
                 Required
               </label>
-              {form.items.length > 1 && (
+              {form.items.length > 1 && !isCoreSchoolFeeTitle(item.title) && (
                 <button
                   type="button"
                   className={styles.removeItem}

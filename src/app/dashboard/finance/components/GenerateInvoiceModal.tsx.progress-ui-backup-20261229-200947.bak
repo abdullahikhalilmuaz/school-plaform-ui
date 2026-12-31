@@ -1,0 +1,585 @@
+"use client";
+
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { X, Loader2, AlertCircle, CheckSquare } from "lucide-react";
+import api from "@/lib/api";
+import styles from "../finance.module.css";
+import {
+  FeeStructureTarget,
+  ClassOption,
+  StudentOption,
+  resolveTargetClassIds,
+  getEligibleClasses,
+  getEligibleStudents,
+} from "@/lib/feeTargeting";
+
+interface Props {
+  isOpen: boolean;
+  onClose: () => void;
+  fees: FeeStructureTarget[];
+  classes: ClassOption[];
+  students?: StudentOption[];
+  schoolId: string;
+  onSuccess: (message: string) => void;
+}
+
+type TargetMode = "session" | "classes" | "student";
+
+const initialForm = {
+  academicSession: "",
+  term: "",
+  targetMode: "session" as TargetMode,
+  classIds: [] as string[],
+  studentId: "",
+  dueDate: "",
+  notes: "",
+};
+
+const termOrder = ["First Term", "Second Term", "Third Term"];
+
+export default function GenerateInvoiceModal({
+  isOpen,
+  onClose,
+  fees,
+  classes,
+  schoolId,
+  onSuccess,
+}: Props) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [form, setForm] = useState(initialForm);
+  const [students, setStudents] = useState<StudentOption[]>([]);
+  const [loadingStudents, setLoadingStudents] = useState(false);
+
+  const availableFees = useMemo(
+    () => fees.filter((fee) => fee.isActive !== false),
+    [fees],
+  );
+
+  const sessions = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          availableFees
+            .map((fee) => String(fee.academicSession || "").trim())
+            .filter(Boolean),
+        ),
+      ).sort((left, right) => right.localeCompare(left)),
+    [availableFees],
+  );
+
+  const terms = useMemo(() => {
+    const values = Array.from(
+      new Set(
+        availableFees
+          .filter((fee) => fee.academicSession === form.academicSession)
+          .map((fee) => String(fee.term || "").trim())
+          .filter(Boolean),
+      ),
+    );
+    return values.sort((left, right) => {
+      const leftIndex = termOrder.indexOf(left);
+      const rightIndex = termOrder.indexOf(right);
+      if (leftIndex === -1 && rightIndex === -1) return left.localeCompare(right);
+      if (leftIndex === -1) return 1;
+      if (rightIndex === -1) return -1;
+      return leftIndex - rightIndex;
+    });
+  }, [availableFees, form.academicSession]);
+
+  const selectedFees = useMemo(
+    () =>
+      availableFees.filter(
+        (fee) =>
+          fee.academicSession === form.academicSession && fee.term === form.term,
+      ),
+    [availableFees, form.academicSession, form.term],
+  );
+
+  const eligibleClassIds = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          selectedFees.flatMap((fee) => resolveTargetClassIds(fee, classes)),
+        ),
+      ),
+    [selectedFees, classes],
+  );
+
+  const eligibleClasses = useMemo(
+    () => getEligibleClasses(classes, eligibleClassIds),
+    [classes, eligibleClassIds],
+  );
+
+  const classKey = eligibleClasses.map((classItem) => classItem._id).join(",");
+  const eligibleClassSet = useMemo(
+    () => new Set(eligibleClassIds),
+    [eligibleClassIds],
+  );
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setForm(initialForm);
+    setError("");
+    setStudents([]);
+  }, [isOpen, schoolId]);
+
+  useEffect(() => {
+    let active = true;
+    setStudents([]);
+
+    if (
+      !isOpen ||
+      form.targetMode !== "student" ||
+      !form.academicSession ||
+      !form.term ||
+      !classKey ||
+      !schoolId
+    ) {
+      setLoadingStudents(false);
+      return;
+    }
+
+    const loadStudents = async () => {
+      setLoadingStudents(true);
+      setError("");
+
+      try {
+        const allStudents: StudentOption[] = [];
+
+        for (const classId of classKey.split(",")) {
+          let page = 1;
+          let pages = 1;
+
+          do {
+            const response = await api.get("/management/students", {
+              headers: { "x-school-id": schoolId },
+              params: { classId, page, limit: 100 },
+            });
+
+            const rows = response.data?.data || [];
+            if (Array.isArray(rows)) allStudents.push(...rows);
+            pages = Math.max(1, Number(response.data?.pagination?.pages || 1));
+            page += 1;
+          } while (page <= pages);
+        }
+
+        if (active) {
+          const uniqueStudents = Array.from(
+            new Map(allStudents.map((student) => [student._id, student])).values(),
+          );
+          setStudents(getEligibleStudents(uniqueStudents, eligibleClassSet));
+        }
+      } catch (requestError: any) {
+        if (active) {
+          setError(
+            requestError.response?.data?.message ||
+              "Unable to load students for the selected session and term.",
+          );
+        }
+      } finally {
+        if (active) setLoadingStudents(false);
+      }
+    };
+
+    void loadStudents();
+
+    return () => {
+      active = false;
+    };
+  }, [
+    isOpen,
+    form.targetMode,
+    form.academicSession,
+    form.term,
+    classKey,
+    schoolId,
+    eligibleClassSet,
+  ]);
+
+  const canGenerate = Boolean(
+    form.academicSession &&
+      form.term &&
+      selectedFees.length > 0 &&
+      (form.targetMode === "session"
+        ? eligibleClasses.length > 0
+        : form.targetMode === "classes"
+          ? form.classIds.length > 0 &&
+            form.classIds.every((id) => eligibleClassSet.has(id))
+          : students.some((student) => student._id === form.studentId)),
+  );
+
+  const close = () => {
+    if (saving) return;
+    setForm(initialForm);
+    setError("");
+    setStudents([]);
+    onClose();
+  };
+
+  const updateSession = (academicSession: string) => {
+    setForm((current) => ({
+      ...current,
+      academicSession,
+      term: "",
+      classIds: [],
+      studentId: "",
+    }));
+    setStudents([]);
+    setError("");
+  };
+
+  const updateTerm = (term: string) => {
+    setForm((current) => ({
+      ...current,
+      term,
+      classIds: [],
+      studentId: "",
+    }));
+    setStudents([]);
+    setError("");
+  };
+
+  const toggleClass = (classId: string, checked: boolean) => {
+    setForm((current) => ({
+      ...current,
+      classIds: checked
+        ? [...new Set([...current.classIds, classId])]
+        : current.classIds.filter((id) => id !== classId),
+    }));
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!canGenerate || saving) return;
+
+    setSaving(true);
+    setError("");
+
+    try {
+      const response = await api.post(
+        "/finance/invoices/generate-bulk",
+        {
+          academicSession: form.academicSession,
+          term: form.term,
+          targetMode: form.targetMode,
+          ...(form.targetMode === "classes"
+            ? { classIds: form.classIds }
+            : form.targetMode === "student"
+              ? { studentId: form.studentId }
+              : {}),
+          ...(form.dueDate ? { dueDate: form.dueDate } : {}),
+          ...(form.notes.trim() ? { notes: form.notes.trim() } : {}),
+        },
+        { headers: { "x-school-id": schoolId } },
+      );
+
+      const data = response.data?.data || {};
+      const skipped = Number(data.skipped || 0);
+      const generated = Number(data.generated || 0);
+      const baseMessage = response.data?.message || "Invoice generation completed.";
+      const reasons = Array.isArray(data.skippedStudents)
+        ? Array.from(
+            new Set(
+              data.skippedStudents
+                .map((item: any) => String(item.reason || "").trim())
+                .filter(Boolean),
+            ),
+          ).slice(0, 2)
+        : [];
+
+      onSuccess(
+        `${baseMessage}${
+          skipped
+            ? ` ${skipped} student(s) were skipped.${reasons.length ? ` ${reasons.join(" ")}` : ""}`
+            : ""
+        }${generated === 0 && skipped === 0 ? " No eligible invoices were found." : ""}`,
+      );
+
+      setForm(initialForm);
+      setStudents([]);
+      onClose();
+    } catch (requestError: any) {
+      setError(
+        requestError.response?.data?.message || "Unable to generate invoices.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  const hasNoFeeRules = Boolean(
+    form.academicSession && form.term && selectedFees.length === 0,
+  );
+
+  return (
+    <div
+      className={styles.overlay}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) close();
+      }}
+    >
+      <section className={styles.modal}>
+        <div className={styles.modalHeading}>
+          <div>
+            <span className={styles.eyebrow}>BILLING</span>
+            <h2>Generate student invoices</h2>
+            <p style={{ margin: "6px 0 0", color: "#777184", fontSize: 12 }}>
+              Generate invoices from the saved fee structures for a session and term.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            className={styles.close}
+            onClick={close}
+            disabled={saving}
+            aria-label="Close"
+          >
+            <X />
+          </button>
+        </div>
+
+        {error && (
+          <div className={styles.alertError}>
+            <AlertCircle size={16} /> <span>{error}</span>
+          </div>
+        )}
+
+        <form className={styles.form} onSubmit={submit}>
+          <label>
+            Academic session
+            <select
+              required
+              value={form.academicSession}
+              onChange={(event) => updateSession(event.target.value)}
+            >
+              <option value="">Select academic session</option>
+              {sessions.map((session) => (
+                <option key={session} value={session}>
+                  {session}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label>
+            Term
+            <select
+              required
+              value={form.term}
+              disabled={!form.academicSession || terms.length === 0}
+              onChange={(event) => updateTerm(event.target.value)}
+            >
+              <option value="">Select term</option>
+              {terms.map((term) => (
+                <option key={term} value={term}>
+                  {term}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {hasNoFeeRules && (
+            <div className={styles.alertError}>
+              No active fee structures were found for this session and term.
+              Missing term prices must be configured before invoices can be generated.
+            </div>
+          )}
+
+          <label>
+            Generate for
+            <select
+              value={form.targetMode}
+              disabled={!form.academicSession || !form.term || selectedFees.length === 0}
+              onChange={(event) => {
+                setForm((current) => ({
+                  ...current,
+                  targetMode: event.target.value as TargetMode,
+                  classIds: [],
+                  studentId: "",
+                }));
+                setStudents([]);
+                setError("");
+              }}
+            >
+              <option value="session">Entire school — all eligible students</option>
+              <option value="classes">Selected classes</option>
+              <option value="student">Individual student</option>
+            </select>
+          </label>
+
+          {form.targetMode === "session" && form.academicSession && form.term && (
+            <div
+              style={{
+                padding: "11px 13px",
+                borderRadius: 10,
+                background: "#faf7ff",
+                border: "1px solid #f0e7ff",
+                color: "#594477",
+                fontSize: 12,
+                lineHeight: 1.5,
+              }}
+            >
+              Invoices will be created for every active student who has an
+              applicable fee structure. Students without an applicable fee rule
+              and existing invoices will be skipped.
+            </div>
+          )}
+
+          {form.targetMode === "classes" && (
+            <fieldset
+              disabled={!form.academicSession || !form.term || eligibleClasses.length === 0}
+              style={{
+                minWidth: 0,
+                margin: 0,
+                padding: 12,
+                border: "1px solid #e9e3f0",
+                borderRadius: 11,
+              }}
+            >
+              <legend style={{ padding: "0 5px", color: "#443653", fontSize: 13, fontWeight: 700 }}>
+                Select classes
+              </legend>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 9 }}>
+                <small style={{ color: "#777184" }}>
+                  {form.classIds.length} of {eligibleClasses.length} selected
+                </small>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm((current) => ({
+                      ...current,
+                      classIds:
+                        current.classIds.length === eligibleClasses.length
+                          ? []
+                          : eligibleClasses.map((item) => item._id),
+                    }))
+                  }
+                  style={{ border: 0, background: "transparent", color: "#7628c7", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+                >
+                  {form.classIds.length === eligibleClasses.length ? "Clear all" : "Select all"}
+                </button>
+              </div>
+              {eligibleClasses.length ? (
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))",
+                    gap: 8,
+                    maxHeight: 190,
+                    overflowY: "auto",
+                    paddingRight: 3,
+                  }}
+                >
+                  {eligibleClasses.map((classItem) => (
+                    <label
+                      key={classItem._id}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        padding: "9px 10px",
+                        border: `1px solid ${form.classIds.includes(classItem._id) ? "#c9a8ef" : "#eee9f3"}`,
+                        borderRadius: 9,
+                        background: form.classIds.includes(classItem._id) ? "#faf6ff" : "#fff",
+                        cursor: "pointer",
+                        fontSize: 12,
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={form.classIds.includes(classItem._id)}
+                        onChange={(event) => toggleClass(classItem._id, event.target.checked)}
+                      />
+                      <span>{classItem.name}</span>
+                    </label>
+                  ))}
+                </div>
+              ) : (
+                <small>No classes have fee structures for this term.</small>
+              )}
+            </fieldset>
+          )}
+
+          {form.targetMode === "student" && (
+            <label>
+              Student
+              <select
+                required
+                value={form.studentId}
+                disabled={loadingStudents || students.length === 0}
+                onChange={(event) =>
+                  setForm((current) => ({ ...current, studentId: event.target.value }))
+                }
+              >
+                <option value="">
+                  {loadingStudents
+                    ? "Loading students..."
+                    : students.length
+                      ? "Select student"
+                      : "No students found in classes with fee structures"}
+                </option>
+                {students.map((student) => (
+                  <option key={student._id} value={student._id}>
+                    {student.firstName} {student.lastName} — {student.admissionNumber || "No admission number"}
+                  </option>
+                ))}
+              </select>
+              {!loadingStudents && form.academicSession && form.term && students.length === 0 && (
+                <small>No active students were found in classes with fee structures for this term.</small>
+              )}
+            </label>
+          )}
+
+          <label>
+            Due date (optional)
+            <input
+              type="date"
+              value={form.dueDate}
+              onChange={(event) =>
+                setForm((current) => ({ ...current, dueDate: event.target.value }))
+              }
+            />
+          </label>
+
+          <label>
+            Notes (optional)
+            <textarea
+              rows={3}
+              maxLength={1000}
+              value={form.notes}
+              onChange={(event) =>
+                setForm((current) => ({ ...current, notes: event.target.value }))
+              }
+            />
+          </label>
+
+          <div style={{ display: "flex", alignItems: "flex-start", gap: 8, color: "#777184", fontSize: 11, lineHeight: 1.5 }}>
+            <CheckSquare size={15} style={{ flexShrink: 0, marginTop: 1 }} />
+            <span>
+              Optional fee items are excluded by default. Existing invoices are
+              not duplicated; students without an applicable fee rule are skipped.
+            </span>
+          </div>
+
+          <button
+            type="submit"
+            className={styles.primaryButton}
+            disabled={saving || !canGenerate}
+          >
+            {saving ? (
+              <>
+                <Loader2 size={16} className={styles.spin} /> Generating...
+              </>
+            ) : (
+              "Generate invoices"
+            )}
+          </button>
+        </form>
+      </section>
+    </div>
+  );
+}

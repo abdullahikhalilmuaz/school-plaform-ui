@@ -763,3 +763,155 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Class catalogue and school class manager */
+
+.catalogueList {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 20px;
+  max-height: 520px;
+  overflow-y: auto;
+}
+
+.catalogueItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid #edf0f5;
+  border-radius: 11px;
+  background: #fff;
+}
+
+.catalogueItemInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.catalogueItemInfo strong {
+  color: #27334a;
+  font-size: 12px;
+}
+
+.catalogueItemInfo span {
+  color: #929bad;
+  font-size: 10px;
+}
+
+.catalogueSelected {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #218653;
+  font-size: 11px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.classStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.classStats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 13px;
+  border: 1px solid #eee8fa;
+  border-radius: 11px;
+  background: #faf8ff;
+}
+
+.classStats strong {
+  color: #7136cf;
+  font-size: 20px;
+}
+
+.classStats span {
+  color: #8993a5;
+  font-size: 10px;
+}
+
+.classFilters {
+  grid-template-columns: minmax(0, 1fr) 125px 140px;
+}
+
+.directoryResult {
+  margin: 0 0 13px;
+  color: #929bad;
+  font-size: 11px;
+}
+
+.classCardActions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.activeBadge,
+.inactiveBadge {
+  padding: 5px 8px;
+  border-radius: 20px;
+  font-size: 9px;
+  font-weight: 750;
+}
+
+.activeBadge {
+  background: #eaf8f0;
+  color: #218653;
+}
+
+.inactiveBadge {
+  background: #fff0f0;
+  color: #b42318;
+}
+
+.inactiveClassCard {
+  opacity: 0.72;
+  background: #fafafa;
+}
+
+@media (max-width: 560px) {
+  .classStats {
+    gap: 6px;
+  }
+
+  .classStats > div {
+    padding: 10px 8px;
+  }
+
+  .classStats strong {
+    font-size: 17px;
+  }
+
+  .classStats span {
+    font-size: 9px;
+  }
+
+  .classFilters {
+    grid-template-columns: 1fr;
+  }
+
+  .classCard {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .classCardActions {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-left: 47px;
+  }
+}
