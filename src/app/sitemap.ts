@@ -23,6 +23,22 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/contact", priority: 0.7, changeFrequency: "monthly" },
     { path: "/locations/daura", priority: 0.9, changeFrequency: "monthly" },
     { path: "/locations/zango", priority: 0.9, changeFrequency: "monthly" },
+    { path: "/answers", priority: 0.8, changeFrequency: "monthly" },
+    {
+      path: "/answers/school-fees",
+      priority: 0.85,
+      changeFrequency: "monthly",
+    },
+    {
+      path: "/answers/islamiya-programme-daura",
+      priority: 0.75,
+      changeFrequency: "monthly",
+    },
+    {
+      path: "/answers/daura-class-pathway",
+      priority: 0.75,
+      changeFrequency: "monthly",
+    },
   ];
 
   return routes.map((route) => ({
